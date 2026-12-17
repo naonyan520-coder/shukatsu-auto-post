@@ -38,6 +38,7 @@ def call(method, path, _quiet=False, **params):
     except urllib.error.HTTPError as e:
         body = e.read().decode(errors="replace")
         if _quiet:
+            print(f"（{API.split('/')[2]} では使えませんでした: {body}）")
             return None
         raise SystemExit(f"Instagram API エラー {e.code}（{path}）: {body}")
 
