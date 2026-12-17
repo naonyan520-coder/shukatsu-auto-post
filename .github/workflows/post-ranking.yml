@@ -1,11 +1,11 @@
 name: post-ranking
 
-# 毎週水曜 11:47（日本時間）：業界別「入ったら勝ち組！企業ランキング」リールを1本投稿する。
+# 毎週水曜・土曜 11:47（日本時間）：業界別「入ったら勝ち組！企業ランキング」リールを1本投稿する。
 # generator/rankings/queue/*.json の中で、まだ投稿していないものを名前順に1本。
 # 手動実行：check（動画を作るだけ）か publish（投稿）
 on:
   schedule:
-    - cron: "47 2 * * 3"  # UTC 水曜 2:47 = 日本時間 水曜 11:47
+    - cron: "47 2 * * 3,6"  # UTC 水・土 2:47 = 日本時間 水・土 11:47
   workflow_dispatch:
     inputs:
       post:
@@ -58,7 +58,7 @@ jobs:
       - name: Make reel
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
-          pip install -q pillow
+          pip install -q pillow numpy
           mkdir -p generator/fonts
           for w in Bold ExtraBold Black; do
             curl -sfL -o generator/fonts/MPLUSRounded1c-$w.ttf \

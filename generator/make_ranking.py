@@ -1,4 +1,4 @@
-"""業界別「入ったら勝ち組！企業ランキング」リール（縦型動画・音なし）を作る。
+"""業界別「入ったら勝ち組！企業ランキング」リール（縦型動画・炎の効果音つき）を作る。
 
 使い方:
     python generator/make_ranking.py generator/rankings/queue/01_shosha.json -o output/ranking/01_shosha
@@ -17,6 +17,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).parent))
+from fire_sfx import make_fire  # noqa: E402
 from make_carousel import INK, RED, WHITE, draw_rich, font, paste_art  # noqa: E402
 
 W, H = 1080, 1920
@@ -35,8 +36,8 @@ def outlined(d, xy, text, f, fill, stroke=INK, width=10):
     d.text(xy, text, font=f, fill=fill, anchor="mm", stroke_width=width, stroke_fill=stroke)
 
 
-def header(d, short):
-    outlined(d, (W / 2, 140), "入ったら勝ち組！", font(96), RED, WHITE, 12)
+def header(d, short, title="入ったら勝ち組！"):
+    outlined(d, (W / 2, 140), title, font(96), RED, WHITE, 12)
     f = font(104)
     t = f"{short}企業ランキング"
     while f.getlength(t) > 1000:
@@ -96,7 +97,7 @@ def table(img, data, shown):
 
 def frame_table(data, shown):
     img = Image.new("RGB", (W, H), BG)
-    header(ImageDraw.Draw(img), data["short"])
+    header(ImageDraw.Draw(img), data["short"], data.get("title", "入ったら勝ち組！"))
     table(img, data, shown)
     return img
 
@@ -114,18 +115,18 @@ def frame_end(data):
 
 
 def caption(data):
-    lines = [f"【入ったら勝ち組！】{data['short']}企業ランキング", "あなたはどこ狙い？コメントで教えて👀", ""]
+    lines = [f"【{data.get('title', '入ったら勝ち組！')}】{data['short']}企業ランキング", "あなたはどこ狙い？コメントで教えて👀", ""]
     label = {"GOD": "神"}
     for t in data["tiers"]:
         lines.append(f"{label.get(t['rank'], t['rank'])}ランク：" + "、".join(t["companies"]))
     lines += [
         "",
-        "※就活生の人気と入りにくさをもとにした独断と偏見です。会社の良しあしではありません。",
+        "※就活生の人気と入りにくさをもとにした独断と偏見です。会社の良しあしではありません。" if data.get("industry") != "ネタ" else "※SNSや就活生のウワサをもとにしたネタです。独断と偏見なので本気にしないでね。",
         "",
         "本気で狙いたい会社があるなら、DMで「相談」と送ってね💌",
         "就活の相談に無料でのっています（Googleミートでオンライン）",
         "",
-        f"#28卒 #就活 #就活生 #業界研究 #企業研究 #{data['short'].replace('・', ' #')} #企業ランキング",
+        "#28卒 #就活 #就活生 #業界研究 #企業研究 #企業ランキング" + ("" if data.get("industry") == "ネタ" else f" #{data['short'].replace('・', ' #')}"),
     ]
     return "\n".join(lines)
 
@@ -154,15 +155,25 @@ def main():
     (out / "caption.txt").write_text(caption(data), encoding="utf-8")
 
     total = sum(s for _, s in frames)
+    # ランクが出るたびに「ごぉーっ」。上のランクほど大きく長く
+    events, t = [], 0.0
+    for k in range(n):
+        strength = 0.45 + 0.55 * k / max(1, n - 1)
+        events.append((t, strength, 5.0 if k == n - 1 else 1.5))
+        t += frames[k][1]
+    sfx = out / "fire.m4a"
+    make_fire(sfx, events, total)
     subprocess.run([
         "ffmpeg", "-y", "-loglevel", "error",
-        "-f", "concat", "-safe", "0", "-i", str(out / "frames.txt"),
+        "-f", "concat", "-safe", "0", "-i", str(out / "frames.txt"), "-i", str(sfx),
+        "-map", "0:v", "-map", "1:a",
         "-vf", "fps=30,format=yuv420p", "-c:v", "libx264", "-profile:v", "high", "-crf", "20",
-        "-preset", "veryfast", "-an", "-movflags", "+faststart", "-t", str(total),
+        "-preset", "veryfast", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", "-t", str(total),
         str(out / "reel.mp4"),
     ], check=True)
     (out / "frames.txt").unlink()
-    print(f"できました: {out / 'reel.mp4'}（{total:.1f}秒・音なし）")
+    sfx.unlink()
+    print(f"できました: {out / 'reel.mp4'}（{total:.1f}秒・炎の効果音つき）")
 
 
 if __name__ == "__main__":
