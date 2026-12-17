@@ -1,0 +1,64 @@
+name: make-video
+
+# 台本JSONから動画を作り、samples ブランチに保存する（手動実行）
+on:
+  workflow_dispatch:
+    inputs:
+      script:
+        description: 台本JSONのパス
+        default: generator/scripts/sample_es.json
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    services:
+      voicevox:
+        image: voicevox/voicevox_engine:cpu-latest
+        ports:
+          - 50021:50021
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q pillow
+          mkdir -p generator/fonts
+          for w in Bold ExtraBold; do
+            curl -sfL -o generator/fonts/MPLUSRounded1c-$w.ttf \
+              "https://raw.githubusercontent.com/google/fonts/main/ofl/mplusrounded1c/MPLUSRounded1c-$w.ttf"
+          done
+
+      - name: Wait for VOICEVOX
+        run: |
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:50021/version && exit 0
+            sleep 5
+          done
+          echo "VOICEVOX が起動しませんでした" && exit 1
+
+      - name: Make video
+        run: python generator/make_video.py "${{ inputs.script }}" -o output/video.mp4
+
+      - name: Save to samples branch
+        run: |
+          name=$(basename "${{ inputs.script }}" .json)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin samples || true
+          if git rev-parse --verify origin/samples >/dev/null 2>&1; then
+            git switch -c samples origin/samples
+          else
+            git switch --orphan samples
+          fi
+          mkdir -p videos && cp output/video.mp4 "videos/$name.mp4"
+          git add "videos/$name.mp4"
+          git commit -m "Add video: $name" || echo "no changes"
+          git push origin samples
