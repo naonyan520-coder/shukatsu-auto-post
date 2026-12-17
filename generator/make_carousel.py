@@ -228,6 +228,23 @@ def thought(d, box, lw=5):
         d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=WHITE, outline=INK, width=lw - 1)
 
 
+# ---------------------------------------------------------------- イラスト
+def paste_art(img, art, cx, cy, max_w, max_h):
+    """art: 画像パス、または "placeholder:説明"（まだ絵がない場所の目印）。(cx, cy) は中心。"""
+    d = ImageDraw.Draw(img)
+    if art.startswith("placeholder:"):
+        w, h = max_w, max_h
+        box = (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)
+        d.rounded_rectangle(box, radius=30, fill=(248, 248, 248), outline=(190, 190, 190), width=4)
+        d.text((cx, cy), "ここに絵：\n" + art.split(":", 1)[1], font=font(36, "ExtraBold"),
+               fill=(150, 150, 150), anchor="mm", align="center")
+        return
+    im = Image.open(Path(__file__).parent.parent / art).convert("RGBA")
+    k = min(max_w / im.width, max_h / im.height)
+    im = im.resize((int(im.width * k), int(im.height * k)), Image.LANCZOS)
+    img.paste(im, (int(cx - im.width / 2), int(cy - im.height / 2)), im)
+
+
 # ---------------------------------------------------------------- スライド
 def slide_cover(s, seed):
     img = Image.new("RGB", (W, H), tuple(s.get("bg", (214, 198, 224))))
@@ -243,7 +260,8 @@ def slide_cover(s, seed):
     # タイトル（行ごとにサイズ指定）
     rows = s["lines"]
     total = sum(r["size"] for r in rows) + 20 * (len(rows) - 1)
-    y = 250 + (700 - total) / 2
+    area = 640 if s.get("art") else 700
+    y = 240 + (area - total) / 2
     for r in rows:
         draw_rich(d, 120, y, r["t"], font(r["size"]), 860, 0)
         y += r["size"] + 20
@@ -251,7 +269,10 @@ def slide_cover(s, seed):
         f = font(46, "ExtraBold")
         d.text((120, 1060), s["sub"], font=f, fill=INK)
         d.line((120, 1125, 120 + f.getlength(s["sub"]), 1125), fill=YELLOW, width=12)
-    draw_chara(img, 850, 1020, 95, s.get("mood", "worry"), seed)
+    if s.get("art"):
+        paste_art(img, s["art"], 800, 1080, 360, 330)
+    else:
+        draw_chara(img, 850, 1020, 95, s.get("mood", "worry"), seed)
     return img
 
 
@@ -326,7 +347,9 @@ def slide_cta(s, seed):
     draw_rich(d, W / 2, 110, s["lead"], font(58, "ExtraBold"), 950, 10, align="center")
     # 本人写真（未設定なら枠だけ）
     cx, cy, r = W / 2, 400, 170
-    if s.get("photo"):
+    if s.get("art"):
+        paste_art(img, s["art"], cx, cy, 2 * r + 80, 2 * r + 40)
+    elif s.get("photo"):
         ph = Image.open(s["photo"]).convert("RGB")
         side = int(min(ph.size) * s.get("photo_zoom", 0.8))  # 中央を大きめに切り出す
         top = int(ph.height * s.get("photo_top", 0.06))
@@ -350,11 +373,36 @@ def slide_cta(s, seed):
     draw_rich(d, W / 2, y + 28, s["dm"], fd, 950, 0, align="center")
     if s.get("sub"):
         draw_rich(d, W / 2, y + 160, s["sub"], font(38, "ExtraBold"), 950, 10, align="center")
-    draw_chara(img, 140, 1220, 60, "wave", seed)
+    if not s.get("art"):
+        draw_chara(img, 140, 1220, 60, "wave", seed)
     return img
 
 
-SLIDES = {"cover": slide_cover, "talk": slide_talk, "point": slide_point, "check": slide_check, "cta": slide_cta}
+def slide_story(s, seed):
+    """体験談の1ページ：見出し（任意）→ 文章の段落 → 下に絵"""
+    img = Image.new("RGB", (W, H), WHITE)
+    d = ImageDraw.Draw(img)
+    y = 120
+    if s.get("head"):
+        f = font(56, "ExtraBold")
+        d.text((90, y), s["head"], font=f, fill=BLUE)
+        y += 110
+    fs = font(s.get("size", 64))
+    for para in s["paras"]:
+        if isinstance(para, dict) and para.get("band"):  # 帯（強調の段落）
+            _, ph = rich_size(para["t"], fs, 900, 20)
+            d.rectangle((0, y - 30, W, y + ph + 30), fill=CREAM)
+            draw_rich(d, 90, y, para["t"], fs, 900, 20)
+            y += ph + 90
+        else:
+            y += draw_rich(d, 90, y, para, fs, 900, 20) + 60
+    if s.get("art"):
+        top = max(y, 760)
+        paste_art(img, s["art"], W / 2, (top + H - 60) / 2, 560, H - 60 - top)
+    return img
+
+
+SLIDES = {"story": slide_story, "cover": slide_cover, "talk": slide_talk, "point": slide_point, "check": slide_check, "cta": slide_cta}
 
 
 def main():
