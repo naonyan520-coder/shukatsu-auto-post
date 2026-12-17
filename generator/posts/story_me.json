@@ -45,8 +45,8 @@
           "band": true
         }
       ],
-      "art": "placeholder:落ちこんでいる表情",
-      "size": 68
+      "art": "generator/assets/girl_zuun.png",
+      "size": 60
     },
     {
       "type": "story",
@@ -55,7 +55,7 @@
         "学生時代にがんばったこと、\n*特になかった*。",
         "長期インターン、長期留学…\nまわりと*比べる毎日*。"
       ],
-      "art": "placeholder:スマホを見て焦っている",
+      "art": "generator/assets/girl_odoroki.png",
       "size": 68
     },
     {
@@ -65,7 +65,7 @@
         "兄は*大手企業*に入社。",
         "まわりからの*圧*を感じて、\nしんどかった。"
       ],
-      "art": "placeholder:プレッシャーで小さくなっている",
+      "art": "generator/assets/girl_naku.png",
       "size": 68
     },
     {
@@ -75,7 +75,7 @@
         "就活のこと、\n*何も知らない*。",
         "このままひとりで続けるのが\n*怖かった*。"
       ],
-      "art": "placeholder:不安そうな表情",
+      "art": "generator/assets/girl_nayamu.png",
       "size": 68
     },
     {
@@ -88,7 +88,7 @@
         },
         "就活にくわしい\n先輩や社会人に相談した。"
       ],
-      "art": "placeholder:先輩に相談している",
+      "art": "generator/assets/girl_yaruki.png",
       "size": 68
     },
     {
@@ -110,7 +110,7 @@
         },
         "頼っていい。\n頼ったから、私は変われた。"
       ],
-      "art": "placeholder:やさしく笑っている",
+      "art": "generator/assets/girl_yatta.png",
       "size": 68
     },
     {
