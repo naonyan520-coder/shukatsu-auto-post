@@ -1,12 +1,16 @@
 name: post-instagram
 
-# 投稿JSONからカルーセル画像を作り、GitHub Pagesで公開してからインスタに投稿する（手動実行）
+# 投稿JSONからカルーセル画像を作り、GitHub Pagesで公開してからインスタに投稿する。
+# - 毎日 20:23（日本時間）：generator/posts/queue/ の中で、まだ投稿していないものを名前順に1本投稿
+# - 手動実行：投稿JSONを指定して、check（確認だけ）か publish（投稿）
 on:
+  schedule:
+    - cron: "23 11 * * *"  # UTC 11:23 = 日本時間 20:23
   workflow_dispatch:
     inputs:
       post:
-        description: 投稿JSONのパス
-        default: generator/posts/story_me.json
+        description: 投稿JSONのパス（空なら予約リストの次の1本）
+        default: ""
       mode:
         description: check＝アカウント確認だけ / publish＝本当に投稿する
         type: choice
@@ -24,6 +28,7 @@ jobs:
     env:
       IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
       IG_USER_ID: "17841467341068413"  # @whiteshukatsu（公開されている番号なので秘密ではない）
+      MODE: ${{ inputs.mode || 'publish' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -31,13 +36,27 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Pick post
+        run: |
+          post="${{ inputs.post }}"
+          if [ -z "$post" ]; then
+            touch generator/posts/posted.txt
+            for f in $(ls generator/posts/queue/*.json 2>/dev/null | sort); do
+              grep -qxF "$f" generator/posts/posted.txt || { post="$f"; break; }
+            done
+          fi
+          [ -n "$post" ] || { echo "予約リストに未投稿の台本がありません。台本を追加してください"; exit 1; }
+          echo "今回の投稿: $post"
+          echo "POST=$post" >> "$GITHUB_ENV"
+          echo "NAME=$(basename "$post" .json)" >> "$GITHUB_ENV"
+
       - name: Check account
         run: |
           test -n "$IG_ACCESS_TOKEN" || { echo "Secrets に IG_ACCESS_TOKEN がありません"; exit 1; }
-          python generator/publish_instagram.py --caption-from "${{ inputs.post }}" --dry-run
+          python generator/publish_instagram.py --caption-from "$POST" --dry-run
 
       - name: Make images
-        if: inputs.mode == 'publish'
+        if: env.MODE == 'publish'
         run: |
           pip install -q pillow
           mkdir -p generator/fonts
@@ -45,13 +64,11 @@ jobs:
             curl -sfL -o generator/fonts/MPLUSRounded1c-$w.ttf \
               "https://raw.githubusercontent.com/google/fonts/main/ofl/mplusrounded1c/MPLUSRounded1c-$w.ttf"
           done
-          name=$(basename "${{ inputs.post }}" .json)
-          python generator/make_carousel.py "${{ inputs.post }}" -o "posts/$name"
-          rm "posts/$name/overview.jpg"
-          echo "NAME=$name" >> "$GITHUB_ENV"
+          python generator/make_carousel.py "$POST" -o "posts/$NAME"
+          rm "posts/$NAME/overview.jpg"
 
       - name: Publish images on GitHub Pages
-        if: inputs.mode == 'publish'
+        if: env.MODE == 'publish'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -70,5 +87,13 @@ jobs:
           echo "URLS=$(for f in posts/$NAME/*.jpg; do printf '%s/%s ' "$base" "$(basename "$f")"; done)" >> "$GITHUB_ENV"
 
       - name: Post to Instagram
-        if: inputs.mode == 'publish'
-        run: python generator/publish_instagram.py --caption-from "${{ inputs.post }}" $URLS
+        if: env.MODE == 'publish'
+        run: python generator/publish_instagram.py --caption-from "$POST" $URLS
+
+      - name: Record as posted
+        if: env.MODE == 'publish'
+        run: |
+          echo "$POST" >> generator/posts/posted.txt
+          git add generator/posts/posted.txt
+          git commit -m "Posted $NAME"
+          git pull --rebase -q && git push

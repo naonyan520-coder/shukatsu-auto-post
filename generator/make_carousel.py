@@ -89,16 +89,6 @@ def draw_rich(d, x, y, text, f, max_w, gap, align="left", base=INK):
 
 
 # ---------------------------------------------------------------- 手描き風の線
-def wobble_ellipse(cx, cy, rx, ry, rnd, n=64, amp=0.025):
-    ph = [rnd.uniform(0, 6.28) for _ in range(3)]
-    pts = []
-    for i in range(n + 3):  # 少し重ねて描き始めと終わりをずらす（手描き感）
-        t = 2 * math.pi * i / n
-        k = 1 + amp * (math.sin(2 * t + ph[0]) + 0.6 * math.sin(3 * t + ph[1]) + 0.4 * math.sin(5 * t + ph[2]))
-        pts.append((cx + rx * k * math.cos(t), cy + ry * k * math.sin(t)))
-    return pts
-
-
 def wobble_line(pts, rnd, amp=1.5, steps=8):
     out = []
     for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
@@ -109,99 +99,11 @@ def wobble_line(pts, rnd, amp=1.5, steps=8):
     return out
 
 
-def arc_pts(cx, cy, rx, ry, a0, a1, n=20):
-    return [(cx + rx * math.cos(math.radians(a0 + (a1 - a0) * i / n)),
-             cy + ry * math.sin(math.radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)]
-
-
 def stroke(d, pts, w, col=INK):
     d.line(pts, fill=col, width=w, joint="curve")
     r = w / 2
     for x, y in (pts[0], pts[-1]):
         d.ellipse((x - r, y - r, x + r, y + r), fill=col)
-
-
-def drop(d, x, y, s, col=LIGHT_BLUE):
-    """しずく（涙・汗）"""
-    d.polygon([(x, y - 1.6 * s), (x - 0.85 * s, y), (x + 0.85 * s, y)], fill=col)
-    d.ellipse((x - s, y - 0.6 * s, x + s, y + 1.2 * s), fill=col)
-
-
-# ---------------------------------------------------------------- キャラクター
-def draw_chara(img, cx, cy, R, mood="normal", seed=1):
-    """頭の中心 (cx, cy)、頭の半径 R。オリジナルのゆるい就活生キャラ。"""
-    rnd = random.Random(seed)
-    d = ImageDraw.Draw(img)
-    lw = max(4, int(R * 0.07))
-
-    # 体（青いスーツ）
-    body = [(-0.95, 0.75), (-1.15, 1.75), (1.15, 1.75), (0.95, 0.75)]
-    body = [(cx + x * R, cy + y * R) for x, y in body]
-    d.polygon(body, fill=BLUE)
-    stroke(d, wobble_line(body, rnd, amp=lw * 0.25), lw)
-    # シャツの襟
-    shirt = [(cx - 0.32 * R, cy + 0.78 * R), (cx, cy + 1.25 * R), (cx + 0.32 * R, cy + 0.78 * R)]
-    d.polygon(shirt, fill=WHITE)
-    stroke(d, wobble_line(shirt, rnd, amp=lw * 0.2), int(lw * 0.8))
-
-    # 手を振る（wave）
-    if mood in ("wave", "idea"):
-        hx, hy = cx + 1.35 * R, cy + 0.25 * R
-        stroke(d, wobble_line([(cx + 0.95 * R, cy + 0.95 * R), (hx, hy + 0.15 * R)], rnd, amp=lw * 0.2), int(lw * 1.6), BLUE)
-        d.ellipse((hx - 0.2 * R, hy - 0.2 * R, hx + 0.2 * R, hy + 0.2 * R), fill=WHITE)
-        stroke(d, wobble_ellipse(hx, hy, 0.2 * R, 0.2 * R, rnd, n=24), int(lw * 0.8))
-
-    # 頭
-    head = wobble_ellipse(cx, cy, R, R * 0.95, rnd)
-    d.polygon(head, fill=WHITE)
-    stroke(d, head, lw)
-    # アホ毛と前髪
-    stroke(d, wobble_line(arc_pts(cx + 0.18 * R, cy - 1.12 * R, 0.2 * R, 0.2 * R, 160, 400, 14), rnd, amp=0.5, steps=1), lw)
-    for i in range(3):
-        x0 = cx - 0.55 * R + i * 0.2 * R
-        stroke(d, [(x0, cy - 0.7 * R), (x0 + 0.08 * R, cy - 0.5 * R)], int(lw * 0.8))
-
-    ex, ey, es = 0.36 * R, 0.08 * R, 0.075 * R
-    fw = int(lw * 0.85)
-    if mood in ("happy", "wave", "idea"):
-        for sx in (-1, 1):
-            stroke(d, arc_pts(cx + sx * ex, cy + ey + 0.04 * R, 0.12 * R, 0.1 * R, 200, 340, 10), fw)
-        mouth = arc_pts(cx, cy + 0.38 * R, 0.18 * R, 0.16 * R, 0, 180, 14)
-        d.polygon(mouth + [(cx + 0.18 * R, cy + 0.38 * R)], fill=(214, 92, 92))
-        stroke(d, mouth + [mouth[0]], fw)
-        for sx in (-1, 1):
-            px = cx + sx * 0.62 * R
-            d.ellipse((px - 0.14 * R, cy + 0.25 * R, px + 0.14 * R, cy + 0.4 * R), fill=PINK)
-    elif mood == "sad":
-        for sx in (-1, 1):
-            stroke(d, arc_pts(cx + sx * ex, cy + ey, 0.12 * R, 0.09 * R, 20, 160, 10), fw)
-            stroke(d, [(cx + sx * 0.2 * R, cy - 0.2 * R), (cx + sx * 0.5 * R, cy - 0.3 * R)], fw)
-        stroke(d, wobble_line([(cx - 0.12 * R, cy + 0.45 * R), (cx + 0.12 * R, cy + 0.45 * R)], rnd, amp=lw * 0.4), fw)
-        drop(d, cx + 0.42 * R, cy + 0.35 * R, 0.1 * R)
-    elif mood == "worry":
-        for sx in (-1, 1):
-            d.ellipse((cx + sx * ex - es, cy + ey - es, cx + sx * ex + es, cy + ey + es), fill=INK)
-            stroke(d, [(cx + sx * 0.2 * R, cy - 0.18 * R), (cx + sx * 0.5 * R, cy - 0.28 * R)], fw)
-        wav = [(cx - 0.2 * R + 0.4 * R * i / 12, cy + 0.42 * R + 0.04 * R * math.sin(i * 1.3)) for i in range(13)]
-        stroke(d, wav, fw)
-        drop(d, cx + 0.95 * R, cy - 0.2 * R, 0.13 * R)
-    elif mood == "shock":
-        for sx in (-1, 1):
-            stroke(d, wobble_ellipse(cx + sx * ex, cy + ey, 0.1 * R, 0.1 * R, rnd, n=16), fw)
-        stroke(d, wobble_ellipse(cx, cy + 0.42 * R, 0.07 * R, 0.09 * R, rnd, n=16), fw)
-        for i in range(3):
-            x0 = cx - 0.3 * R + i * 0.2 * R
-            stroke(d, [(x0, cy - 0.45 * R), (x0, cy - 0.25 * R)], fw, LIGHT_BLUE)
-    else:  # normal
-        for sx in (-1, 1):
-            d.ellipse((cx + sx * ex - es, cy + ey - es, cx + sx * ex + es, cy + ey + es), fill=INK)
-        stroke(d, arc_pts(cx, cy + 0.3 * R, 0.13 * R, 0.1 * R, 20, 160, 10), fw)
-
-    if mood == "idea":  # ひらめき「！」
-        bx, by = cx + 0.95 * R, cy - 1.0 * R
-        stroke(d, wobble_ellipse(bx, by, 0.28 * R, 0.28 * R, rnd, n=24), fw)
-        f = font(int(0.4 * R))
-        d.text((bx, by), "!", font=f, fill=RED, anchor="mm")
 
 
 # ---------------------------------------------------------------- 吹き出し
@@ -220,15 +122,21 @@ def bubble(d, box, tail=None, lw=5, fill=WHITE):
     d.line(pts, fill=INK, width=lw, joint="curve")
 
 
-def thought(d, box, lw=5):
-    x0, y0, x1, y1 = box
-    d.ellipse(box, fill=WHITE, outline=INK, width=lw)
-    for i, r in enumerate((16, 11)):
-        cx, cy = x0 + 40 - i * 34, y1 + 10 + i * 26
-        d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=WHITE, outline=INK, width=lw - 1)
-
-
 # ---------------------------------------------------------------- イラスト
+# 表情（mood）ごとに使う、ユーザーが描いたキャラの絵
+MOOD_ART = {
+    "normal": "girl_happy", "wave": "girl_happy", "happy": "girl_yatta",
+    "worry": "girl_nayamu", "sad": "girl_naku", "zuun": "girl_zuun",
+    "shock": "girl_odoroki", "idea": "girl_yaruki",
+}
+
+
+def chara(img, s, cx, cy, size, mood):
+    """キャラを (cx, cy) を中心に size 四方に収めて置く。s["art"] があればそれを使う。"""
+    art = s.get("art") or f"generator/assets/{MOOD_ART[s.get('mood', mood)]}.png"
+    paste_art(img, art, cx, cy, size, size)
+
+
 def paste_art(img, art, cx, cy, max_w, max_h):
     """art: 画像パス、または "placeholder:説明"（まだ絵がない場所の目印）。(cx, cy) は中心。"""
     d = ImageDraw.Draw(img)
@@ -269,10 +177,7 @@ def slide_cover(s, seed):
         f = font(46, "ExtraBold")
         d.text((120, 1060), s["sub"], font=f, fill=INK)
         d.line((120, 1125, 120 + f.getlength(s["sub"]), 1125), fill=YELLOW, width=12)
-    if s.get("art"):
-        paste_art(img, s["art"], 800, 1080, 360, 330)
-    else:
-        draw_chara(img, 850, 1020, 95, s.get("mood", "worry"), seed)
+    chara(img, s, 800, 1080, 360, "worry")
     return img
 
 
@@ -283,7 +188,7 @@ def slide_talk(s, seed):
     tw = f.getlength(s["title"])
     d.text((W / 2, 150), s["title"], font=f, fill=INK, anchor="mm")
     d.line((W / 2 - tw / 2, 215, W / 2 + tw / 2, 215), fill=BLUE, width=10)
-    draw_chara(img, 230, 470, 110, s.get("mood", "sad"), seed)
+    chara(img, s, 230, 520, 330, "sad")
     fb = font(52, "ExtraBold")
     y = 290
     for i, t in enumerate(s["bubbles"]):
@@ -311,7 +216,7 @@ def slide_point(s, seed):
     d.rectangle((70, y, W - 70, y + hh + 80), fill=GRAY_BOX)
     draw_rich(d, W / 2, y + 40, s["heading"], fh, 860, 16, align="center")
     y += hh + 80 + 40
-    draw_chara(img, W / 2, y + R * 1.05, R, s.get("mood", "worry"), seed)
+    chara(img, s, W / 2, y + R * 1.3, R * 2.7, "worry")
     y += int(R * 2.75) + 40
     d.rounded_rectangle((70, y, W - 70, y + bh + nh + 100), radius=36, fill=WHITE, outline=YELLOW, width=8)
     draw_rich(d, W / 2, y + 50, s["box"], fb, 820, 20, align="center")
@@ -337,11 +242,21 @@ def slide_check(s, seed):
         y += max(h, 60) + 55
     d.rectangle((0, y + 20, W, y + 170), fill=CREAM)
     draw_rich(d, W / 2, y + 60, s["footer"], font(56), 900, 12, align="center")
-    draw_chara(img, 860, min(y + 400, 1140), 85, "idea", seed)
+    chara(img, s, 850, min(y + 420, 1150), 300, "idea")
     return img
 
 
+CTA_DEFAULT = {
+    "lead": "ひとりで悩まなくて大丈夫。",
+    "main": "*無料*で就活の\n相談にのっています",
+    "dm": "DMで「*相談*」と送ってね",
+    "sub": "Googleミートでオンラインで話せます",
+    "art": "generator/assets/girl_happy.png",
+}
+
+
 def slide_cta(s, seed):
+    s = {**CTA_DEFAULT, **s}
     img = Image.new("RGB", (W, H), WHITE)
     d = ImageDraw.Draw(img)
     draw_rich(d, W / 2, 110, s["lead"], font(58, "ExtraBold"), 950, 10, align="center")
@@ -373,8 +288,6 @@ def slide_cta(s, seed):
     draw_rich(d, W / 2, y + 28, s["dm"], fd, 950, 0, align="center")
     if s.get("sub"):
         draw_rich(d, W / 2, y + 160, s["sub"], font(38, "ExtraBold"), 950, 10, align="center")
-    if not s.get("art"):
-        draw_chara(img, 140, 1220, 60, "wave", seed)
     return img
 
 
