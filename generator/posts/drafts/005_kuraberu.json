@@ -1,0 +1,83 @@
+{
+  "title": "まわりと比べてしんどい人へ",
+  "caption": "長期インターン、留学、サークルの代表…\nまわりと比べて落ちこんでいた私から、今しんどい人へ。\n\nひとりで悩んでいたら、DMで「相談」と送ってね💌\n就活の相談に無料でのっています（Googleミートでオンライン）\n\n#就活 #就活生 #就活の悩み #就活疲れ #ガクチカ",
+  "slides": [
+    {
+      "type": "cover",
+      "bg": [
+        218,
+        234,
+        212
+      ],
+      "label": "わたしの就活の話",
+      "lines": [
+        {
+          "t": "まわりと",
+          "size": 150
+        },
+        {
+          "t": "*比べて*",
+          "size": 200
+        },
+        {
+          "t": "しんどい人へ",
+          "size": 140
+        }
+      ],
+      "mood": "zuun"
+    },
+    {
+      "type": "story",
+      "head": "あのころの私",
+      "paras": [
+        "長期インターン、長期留学…\nすごい人ばかりに見えた。",
+        "SNSを見るたびに\n*比べて落ちこむ毎日*。"
+      ],
+      "mood": "zuun",
+      "size": 66,
+      "art": "generator/assets/girl_zuun.png"
+    },
+    {
+      "type": "story",
+      "head": "でも、今思うのは",
+      "paras": [
+        {
+          "t": "比べる相手は\n*昨日の自分*でいい。",
+          "band": true
+        },
+        "企業が見ているのは、\nほかの人とのちがいより\n*あなた自身の話*。"
+      ],
+      "mood": "idea",
+      "size": 66,
+      "art": "generator/assets/girl_yaruki.png"
+    },
+    {
+      "type": "story",
+      "head": "だから伝えたい",
+      "paras": [
+        "私はガクチカなしでも\n*10社内定*をもらえた。",
+        "比べてしんどくなったら\nSNSから少し離れてOK。"
+      ],
+      "mood": "happy",
+      "size": 66,
+      "art": "generator/assets/girl_yatta.png"
+    },
+    {
+      "type": "story",
+      "head": "ひとりで抱えないで",
+      "paras": [
+        {
+          "t": "*頼っていい*。",
+          "band": true
+        },
+        "話すだけで\n頭が整理されることも\nあるよ。"
+      ],
+      "mood": "normal",
+      "size": 66,
+      "art": "generator/assets/girl_happy.png"
+    },
+    {
+      "type": "cta"
+    }
+  ]
+}
