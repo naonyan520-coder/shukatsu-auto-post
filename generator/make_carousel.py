@@ -328,8 +328,8 @@ def slide_cta(s, seed):
     cx, cy, r = W / 2, 400, 170
     if s.get("photo"):
         ph = Image.open(s["photo"]).convert("RGB")
-        side = int(min(ph.size) * 0.8)  # 顔まわりを大きめに切り出す
-        top = int(ph.height * 0.06)
+        side = int(min(ph.size) * s.get("photo_zoom", 0.8))  # 中央を大きめに切り出す
+        top = int(ph.height * s.get("photo_top", 0.06))
         ph = ph.crop(((ph.width - side) // 2, top, (ph.width + side) // 2, top + side)).resize((2 * r, 2 * r), Image.LANCZOS)
         mask = Image.new("L", (2 * r, 2 * r), 0)
         ImageDraw.Draw(mask).ellipse((0, 0, 2 * r, 2 * r), fill=255)
@@ -361,7 +361,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("post")
     ap.add_argument("-o", "--out", required=True)
-    ap.add_argument("--photo", help="最後の1枚に入れる本人写真（公開リポジトリには置かない）")
+    ap.add_argument("--photo", help="最後の1枚の丸枠に入れる画像（本人写真やアイコン）")
     args = ap.parse_args()
     post = json.loads(Path(args.post).read_text(encoding="utf-8"))
     out = Path(args.out)
@@ -370,6 +370,8 @@ def main():
     for i, s in enumerate(post["slides"], 1):
         if s["type"] == "cta" and args.photo:
             s["photo"] = args.photo
+            s.setdefault("photo_zoom", 1.0)
+            s.setdefault("photo_top", 0.0)
         img = SLIDES[s["type"]](s, seed=i)
         p = out / f"{i:02d}.jpg"
         img.save(p, quality=92)
