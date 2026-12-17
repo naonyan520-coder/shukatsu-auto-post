@@ -1,0 +1,59 @@
+{
+  "industry": "IT・通信",
+  "short": "IT・通信",
+  "point": "IT業界は「作る側か、使い方を考える側か」で\n会社の選び方がまったく変わる",
+  "tiers": [
+    {
+      "rank": "GOD",
+      "companies": [
+        "Google",
+        "Preferred Networks",
+        "アマゾン ウェブ サービス"
+      ]
+    },
+    {
+      "rank": "SSS",
+      "companies": [
+        "NTTドコモ",
+        "KDDI",
+        "野村総合研究所"
+      ]
+    },
+    {
+      "rank": "SS",
+      "companies": [
+        "NTTデータ",
+        "ソフトバンク",
+        "アクセンチュア",
+        "日立製作所"
+      ]
+    },
+    {
+      "rank": "S",
+      "companies": [
+        "LINEヤフー",
+        "楽天グループ",
+        "富士通",
+        "オービック"
+      ]
+    },
+    {
+      "rank": "A",
+      "companies": [
+        "NEC",
+        "日本IBM",
+        "SCSK",
+        "伊藤忠テクノソリューションズ"
+      ]
+    },
+    {
+      "rank": "B",
+      "companies": [
+        "TIS",
+        "大塚商会",
+        "富士ソフト",
+        "NECソリューションイノベータ"
+      ]
+    }
+  ]
+}
