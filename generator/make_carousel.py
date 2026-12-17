@@ -328,8 +328,9 @@ def slide_cta(s, seed):
     cx, cy, r = W / 2, 400, 170
     if s.get("photo"):
         ph = Image.open(s["photo"]).convert("RGB")
-        side = min(ph.size)
-        ph = ph.crop(((ph.width - side) // 2, 0, (ph.width + side) // 2, side)).resize((2 * r, 2 * r))
+        side = int(min(ph.size) * 0.8)  # 顔まわりを大きめに切り出す
+        top = int(ph.height * 0.06)
+        ph = ph.crop(((ph.width - side) // 2, top, (ph.width + side) // 2, top + side)).resize((2 * r, 2 * r), Image.LANCZOS)
         mask = Image.new("L", (2 * r, 2 * r), 0)
         ImageDraw.Draw(mask).ellipse((0, 0, 2 * r, 2 * r), fill=255)
         img.paste(ph, (int(cx - r), int(cy - r)), mask)
@@ -360,12 +361,15 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("post")
     ap.add_argument("-o", "--out", required=True)
+    ap.add_argument("--photo", help="最後の1枚に入れる本人写真（公開リポジトリには置かない）")
     args = ap.parse_args()
     post = json.loads(Path(args.post).read_text(encoding="utf-8"))
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     paths = []
     for i, s in enumerate(post["slides"], 1):
+        if s["type"] == "cta" and args.photo:
+            s["photo"] = args.photo
         img = SLIDES[s["type"]](s, seed=i)
         p = out / f"{i:02d}.jpg"
         img.save(p, quality=92)
