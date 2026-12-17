@@ -1,0 +1,73 @@
+name: post-instagram
+
+# 投稿JSONからカルーセル画像を作り、GitHub Pagesで公開してからインスタに投稿する（手動実行）
+on:
+  workflow_dispatch:
+    inputs:
+      post:
+        description: 投稿JSONのパス
+        default: generator/posts/story_me.json
+      mode:
+        description: check＝アカウント確認だけ / publish＝本当に投稿する
+        type: choice
+        options: [check, publish]
+        default: check
+
+permissions:
+  contents: write
+
+concurrency: post-instagram
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    env:
+      IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check account
+        run: |
+          test -n "$IG_ACCESS_TOKEN" || { echo "Secrets に IG_ACCESS_TOKEN がありません"; exit 1; }
+          python generator/publish_instagram.py --caption-from "${{ inputs.post }}" --dry-run
+
+      - name: Make images
+        if: inputs.mode == 'publish'
+        run: |
+          pip install -q pillow
+          mkdir -p generator/fonts
+          for w in Bold ExtraBold Black; do
+            curl -sfL -o generator/fonts/MPLUSRounded1c-$w.ttf \
+              "https://raw.githubusercontent.com/google/fonts/main/ofl/mplusrounded1c/MPLUSRounded1c-$w.ttf"
+          done
+          name=$(basename "${{ inputs.post }}" .json)
+          python generator/make_carousel.py "${{ inputs.post }}" -o "posts/$name"
+          rm "posts/$name/overview.jpg"
+          echo "NAME=$name" >> "$GITHUB_ENV"
+
+      - name: Publish images on GitHub Pages
+        if: inputs.mode == 'publish'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "posts/$NAME"
+          git diff --cached --quiet || { git commit -m "Add images for $NAME"; git push; }
+          base="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/posts/$NAME"
+          # Pages に反映されるまで待つ（最後の画像の中身が一致するまで）
+          last=$(ls posts/$NAME/*.jpg | tail -1)
+          want=$(sha256sum "$last" | cut -d' ' -f1)
+          for i in $(seq 1 60); do
+            got=$(curl -sfL "$base/$(basename "$last")" | sha256sum | cut -d' ' -f1)
+            [ "$got" = "$want" ] && break
+            sleep 10
+          done
+          [ "$got" = "$want" ] || { echo "Pages に画像が反映されませんでした"; exit 1; }
+          echo "URLS=$(for f in posts/$NAME/*.jpg; do printf '%s/%s ' "$base" "$(basename "$f")"; done)" >> "$GITHUB_ENV"
+
+      - name: Post to Instagram
+        if: inputs.mode == 'publish'
+        run: python generator/publish_instagram.py --caption-from "${{ inputs.post }}" $URLS
