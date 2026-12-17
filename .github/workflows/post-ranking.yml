@@ -1,8 +1,9 @@
 name: post-ranking
 
-# 毎週水曜・土曜 11:47（日本時間）：業界別「入ったら勝ち組！企業ランキング」リールを1本投稿する。
-# generator/rankings/queue/*.json の中で、まだ投稿していないものを名前順に1本。
-# 手動実行：check（動画を作るだけ）か publish（投稿）
+# 毎週水曜・土曜 11:47（日本時間）：業界別「入ったら勝ち組！企業ランキング」の動画（音なし）を作って届ける。
+# 投稿は本人がインスタアプリで流行りの曲を付けて行う（APIでは流行りの曲を付けられないため）。
+# 届け方：GitHub の Issue（お知らせ）に、動画のリンクとキャプションを載せる。
+# generator/rankings/queue/*.json の中で、まだ届けていないものを名前順に1本。
 on:
   schedule:
     - cron: "47 2 * * 3,6"  # UTC 水・土 2:47 = 日本時間 水・土 11:47
@@ -12,13 +13,14 @@ on:
         description: ランキングJSONのパス（空なら予約リストの次の1本）
         default: ""
       mode:
-        description: check＝動画を作るだけ / publish＝本当に投稿する
+        description: check＝動画を作るだけ / publish＝動画を公開してお知らせを出す
         type: choice
         options: [check, publish]
         default: check
 
 permissions:
   contents: write
+  issues: write
 
 concurrency: post-instagram  # ほかの投稿と同時に git push しないように
 
@@ -26,9 +28,8 @@ jobs:
   ranking:
     runs-on: ubuntu-latest
     env:
-      IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
-      IG_USER_ID: "17841467341068413"  # @whiteshukatsu
       MODE: ${{ inputs.mode || 'publish' }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
 
@@ -50,12 +51,7 @@ jobs:
           echo "POST=$post" >> "$GITHUB_ENV"
           echo "NAME=$(basename "$post" .json)" >> "$GITHUB_ENV"
 
-      - name: Check account
-        run: |
-          test -n "$IG_ACCESS_TOKEN" || { echo "Secrets に IG_ACCESS_TOKEN がありません"; exit 1; }
-          python generator/publish_instagram.py --dry-run
-
-      - name: Make reel
+      - name: Make video
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
           pip install -q pillow numpy
@@ -64,7 +60,7 @@ jobs:
             curl -sfL -o generator/fonts/MPLUSRounded1c-$w.ttf \
               "https://raw.githubusercontent.com/google/fonts/main/ofl/mplusrounded1c/MPLUSRounded1c-$w.ttf"
           done
-          python generator/make_ranking.py "$POST" -o "out/$NAME"
+          python generator/make_ranking.py "$POST" -o "out/$NAME" --silent
           mkdir -p "posts/ranking/$NAME"
           cp "out/$NAME/reel.mp4" "out/$NAME/cover.jpg" "posts/ranking/$NAME/"
           cat "out/$NAME/caption.txt"
@@ -80,7 +76,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add "posts/ranking/$NAME"
-          git diff --cached --quiet || { git commit -m "Add ranking reel $NAME"; git pull --rebase -q; git push; }
+          git diff --cached --quiet || { git commit -m "Add ranking video $NAME"; git pull --rebase -q; git push; }
           base="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/posts/ranking/$NAME"
           want=$(sha256sum "posts/ranking/$NAME/reel.mp4" | cut -d' ' -f1)
           for i in $(seq 1 60); do
@@ -91,14 +87,36 @@ jobs:
           [ "$got" = "$want" ] || { echo "Pages に動画が反映されませんでした"; exit 1; }
           echo "BASE=$base" >> "$GITHUB_ENV"
 
-      - name: Post reel to Instagram
+      - name: Notify (Issue)
         if: env.MODE == 'publish'
-        run: python generator/publish_instagram.py --caption-file "out/$NAME/caption.txt" --reel "$BASE/reel.mp4" --cover "$BASE/cover.jpg"
+        run: |
+          {
+            echo "@${{ github.repository_owner }} ランキングの動画ができました🔥"
+            echo
+            echo "## 投稿のしかた"
+            echo "1. 下の動画リンクを開いて、共有ボタン →「ビデオを保存」で写真アプリに保存"
+            echo "2. インスタアプリの「＋」→ リール → 保存した動画を選ぶ"
+            echo "3. 音楽マークから流行りの曲を選ぶ（ランクが出るところに盛り上がりを合わせると◎）"
+            echo "4. 下のキャプションをコピーして貼り付けて投稿"
+            echo "5. 投稿したら、このお知らせを「Close」して完了"
+            echo
+            echo "## 動画"
+            echo "$BASE/reel.mp4"
+            echo
+            echo "## 表紙にするとよいコマ（ランキング全体）"
+            echo "$BASE/cover.jpg"
+            echo
+            echo "## キャプション"
+            echo '```'
+            cat "out/$NAME/caption.txt"
+            echo '```'
+          } > body.md
+          gh issue create --title "【投稿してね】ランキング動画 $NAME" --body-file body.md
 
-      - name: Record as posted
+      - name: Record as delivered
         if: env.MODE == 'publish'
         run: |
           echo "$POST" >> generator/posts/ranking_posted.txt
           git add generator/posts/ranking_posted.txt
-          git commit -m "Posted ranking $NAME"
+          git commit -m "Delivered ranking $NAME"
           git pull --rebase -q && git push

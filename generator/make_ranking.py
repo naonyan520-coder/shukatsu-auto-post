@@ -135,6 +135,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("post")
     ap.add_argument("-o", "--out", required=True)
+    ap.add_argument("--silent", action="store_true", help="音なし（アプリで流行りの曲を付けて投稿する用）")
     args = ap.parse_args()
     data = json.load(open(args.post, encoding="utf-8"))
     out = Path(args.out)
@@ -161,20 +162,22 @@ def main():
         strength = 0.45 + 0.55 * k / max(1, n - 1)
         events.append((t, strength, 5.0 if k == n - 1 else 1.5))
         t += frames[k][1]
-    sfx = out / "fire.m4a"
-    make_fire(sfx, events, total)
-    subprocess.run([
-        "ffmpeg", "-y", "-loglevel", "error",
-        "-f", "concat", "-safe", "0", "-i", str(out / "frames.txt"), "-i", str(sfx),
-        "-map", "0:v", "-map", "1:a",
-        "-vf", "fps=30,format=yuv420p", "-c:v", "libx264", "-profile:v", "high", "-crf", "20",
-        "-preset", "veryfast", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", "-t", str(total),
-        str(out / "reel.mp4"),
-    ], check=True)
+    vargs = ["-vf", "fps=30,format=yuv420p", "-c:v", "libx264", "-profile:v", "high", "-crf", "20",
+             "-preset", "veryfast", "-movflags", "+faststart", "-t", str(total), str(out / "reel.mp4")]
+    if args.silent:
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
+                        "-i", str(out / "frames.txt"), "-an", *vargs], check=True)
+        note = "音なし"
+    else:
+        sfx = out / "fire.m4a"
+        make_fire(sfx, events, total)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
+                        "-i", str(out / "frames.txt"), "-i", str(sfx), "-map", "0:v", "-map", "1:a",
+                        "-c:a", "aac", "-b:a", "128k", *vargs], check=True)
+        sfx.unlink()
+        note = "炎の効果音つき"
     (out / "frames.txt").unlink()
-    sfx.unlink()
-    print(f"できました: {out / 'reel.mp4'}（{total:.1f}秒・炎の効果音つき）")
-
+    print(f"できました: {out / 'reel.mp4'}（{total:.1f}秒・{note}）")
 
 if __name__ == "__main__":
     main()
