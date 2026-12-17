@@ -1,8 +1,10 @@
-"""公開URLにある画像をインスタにカルーセル投稿する（Instagram API with Instagram Login）。
+"""公開URLにある画像（カルーセル）や動画（リール）をインスタに投稿する。
 
 使い方:
     IG_ACCESS_TOKEN=... python generator/publish_instagram.py \
         --caption-from generator/posts/story_me.json URL1 URL2 ...
+    IG_ACCESS_TOKEN=... python generator/publish_instagram.py \
+        --caption-file caption.txt --reel VIDEO_URL [--cover COVER_URL]
 
 トークンは環境変数 IG_ACCESS_TOKEN から読む（GitHub Secrets に保存する）。
 --dry-run を付けると、投稿せずにアカウント名の確認だけ行う。
@@ -40,8 +42,8 @@ def call(method, path, _quiet=False, **params):
         raise SystemExit(f"Instagram API エラー {e.code}（{path}）: {body}")
 
 
-def wait_ready(container_id):
-    for _ in range(30):
+def wait_ready(container_id, tries=30):
+    for _ in range(tries):
         st = call("GET", container_id, fields="status_code")["status_code"]
         if st == "FINISHED":
             return
@@ -54,7 +56,10 @@ def wait_ready(container_id):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("urls", nargs="*")
-    ap.add_argument("--caption-from", required=True, help="caption を持つ投稿JSON")
+    ap.add_argument("--caption-from", help="caption を持つ投稿JSON")
+    ap.add_argument("--caption-file", help="キャプションのテキストファイル")
+    ap.add_argument("--reel", help="リールにする動画の公開URL")
+    ap.add_argument("--cover", help="リールの表紙画像の公開URL")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 
@@ -68,9 +73,23 @@ def main():
     print(f"投稿先アカウント: @{me['username']}（{API.split('/')[2]}）")
     if args.dry_run:
         return
+    if args.caption_file:
+        caption = open(args.caption_file, encoding="utf-8").read()
+    else:
+        caption = json.load(open(args.caption_from, encoding="utf-8"))["caption"]
+
+    if args.reel:
+        params = dict(media_type="REELS", video_url=args.reel, caption=caption, share_to_feed="true")
+        if args.cover:
+            params["cover_url"] = args.cover
+        c = call("POST", f"{uid}/media", **params)["id"]
+        wait_ready(c, tries=120)  # 動画の処理は時間がかかる（最大10分）
+        post = call("POST", f"{uid}/media_publish", creation_id=c)
+        print("リールを投稿しました: media id", post["id"])
+        return
+
     if not 2 <= len(args.urls) <= 10:
         raise SystemExit("カルーセルは画像2〜10枚です")
-    caption = json.load(open(args.caption_from, encoding="utf-8"))["caption"]
 
     children = []
     for u in args.urls:

@@ -1,0 +1,107 @@
+name: post-reel
+
+# 毎週日曜 11:47（日本時間）：その日から土曜までに締切の本選考をまとめたリールを投稿する。
+# 締切データは generator/deadlines/28sotsu.json（毎月、締切の画像をもらって追加する）。
+# 手動実行：開始日（日曜）を指定して、check（動画を作って確認だけ）か publish（投稿）
+on:
+  schedule:
+    - cron: "47 2 * * 0"  # UTC 日曜 2:47 = 日本時間 日曜 11:47
+  workflow_dispatch:
+    inputs:
+      start:
+        description: まとめる週の開始日 YYYY-MM-DD（空なら今日・日本時間）
+        default: ""
+      mode:
+        description: check＝動画を作るだけ / publish＝本当に投稿する
+        type: choice
+        options: [check, publish]
+        default: check
+
+permissions:
+  contents: write
+
+concurrency: post-instagram  # 毎日の投稿と同時に git push しないように
+
+jobs:
+  reel:
+    runs-on: ubuntu-latest
+    env:
+      IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+      IG_USER_ID: "17841467341068413"  # @whiteshukatsu
+      MODE: ${{ inputs.mode || 'publish' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Pick week
+        run: |
+          start="${{ inputs.start }}"
+          [ -n "$start" ] || start=$(TZ=Asia/Tokyo date +%F)
+          echo "今回の週: $start から7日分"
+          echo "START=$start" >> "$GITHUB_ENV"
+          touch generator/posts/reels_posted.txt
+          if [ "$MODE" = publish ] && grep -qxF "$start" generator/posts/reels_posted.txt; then
+            echo "この週のリールは投稿済みです"; exit 1
+          fi
+
+      - name: Check account
+        run: |
+          test -n "$IG_ACCESS_TOKEN" || { echo "Secrets に IG_ACCESS_TOKEN がありません"; exit 1; }
+          python generator/publish_instagram.py --dry-run
+
+      - name: Make reel
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install -q pillow numpy
+          mkdir -p generator/fonts
+          for w in Bold ExtraBold Black; do
+            curl -sfL -o generator/fonts/MPLUSRounded1c-$w.ttf \
+              "https://raw.githubusercontent.com/google/fonts/main/ofl/mplusrounded1c/MPLUSRounded1c-$w.ttf"
+          done
+          set +e
+          python generator/make_reel.py --start "$START" -o "out/$START"
+          rc=$?
+          set -e
+          if [ $rc = 3 ]; then echo "SKIP=1" >> "$GITHUB_ENV"; exit 0; fi
+          [ $rc = 0 ] || exit $rc
+          mkdir -p "posts/reels/$START"
+          cp "out/$START/reel.mp4" "out/$START/cover.jpg" "posts/reels/$START/"
+          cat "out/$START/caption.txt"
+
+      - uses: actions/upload-artifact@v4
+        if: env.SKIP != '1'
+        with:
+          name: reel-${{ env.START }}
+          path: out/
+
+      - name: Publish video on GitHub Pages
+        if: env.MODE == 'publish' && env.SKIP != '1'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "posts/reels/$START"
+          git diff --cached --quiet || { git commit -m "Add reel for $START"; git pull --rebase -q; git push; }
+          base="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/posts/reels/$START"
+          want=$(sha256sum "posts/reels/$START/reel.mp4" | cut -d' ' -f1)
+          for i in $(seq 1 60); do
+            got=$(curl -sfL "$base/reel.mp4" | sha256sum | cut -d' ' -f1)
+            [ "$got" = "$want" ] && break
+            sleep 10
+          done
+          [ "$got" = "$want" ] || { echo "Pages に動画が反映されませんでした"; exit 1; }
+          echo "BASE=$base" >> "$GITHUB_ENV"
+
+      - name: Post reel to Instagram
+        if: env.MODE == 'publish' && env.SKIP != '1'
+        run: python generator/publish_instagram.py --caption-file "out/$START/caption.txt" --reel "$BASE/reel.mp4" --cover "$BASE/cover.jpg"
+
+      - name: Record as posted
+        if: env.MODE == 'publish' && env.SKIP != '1'
+        run: |
+          echo "$START" >> generator/posts/reels_posted.txt
+          git add generator/posts/reels_posted.txt
+          git commit -m "Posted reel $START"
+          git pull --rebase -q && git push
