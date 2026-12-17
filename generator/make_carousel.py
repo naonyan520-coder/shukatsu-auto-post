@@ -166,7 +166,10 @@ def slide_cover(s, seed):
         d.rounded_rectangle((120, 130, 120 + tw + 60, 196), radius=33, fill=INK)
         d.text((150, 163), s["label"], font=f, fill=WHITE, anchor="lm")
     # タイトル（行ごとにサイズ指定）
-    rows = s["lines"]
+    rows = [dict(r) for r in s["lines"]]
+    for r in rows:  # 1行に収まるまで文字を小さくする
+        while r["size"] > 60 and font(r["size"]).getlength(r["t"].replace("*", "")) > 860:
+            r["size"] -= 5
     total = sum(r["size"] for r in rows) + 20 * (len(rows) - 1)
     area = 640 if s.get("art") else 700
     y = 240 + (area - total) / 2
