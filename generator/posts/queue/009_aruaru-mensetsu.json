@@ -24,7 +24,8 @@
           "size": 150
         }
       ],
-      "mood": "shock"
+      "mood": "shock",
+      "art": "generator/assets/scene_mensetsu_aseru.png"
     },
     {
       "type": "point",

@@ -56,7 +56,7 @@ def cover(start, end, n_companies):
     return img
 
 
-def day_slide(day, items):
+def day_slide(day, items, art="girl_yaruki"):
     img = Image.new("RGB", (W, H), WHITE)
     d = ImageDraw.Draw(img)
     f = font(84)
@@ -89,7 +89,7 @@ def day_slide(day, items):
             d.text((142, y + pad + cs + 14), t, font=fn, fill=GRAY)
         y += h + gap
     if show_art:
-        paste_art(img, str(ASSETS / "girl_yaruki.png"), W / 2, 1400, 380, 380)
+        paste_art(img, str(ASSETS / f"{art}.png"), W / 2, 1400, 600, 380)
     return img
 
 
@@ -97,7 +97,7 @@ def end_slide():
     img = Image.new("RGB", (W, H), WHITE)
     d = ImageDraw.Draw(img)
     draw_rich(d, W / 2, 260, "締切は変わることがあるので\n*必ず公式の採用ページ*で\n確認してね", font(64), 960, 26, align="center")
-    paste_art(img, str(ASSETS / "girl_happy.png"), W / 2, 900, 420, 420)
+    paste_art(img, str(ASSETS / "scene_online_mensetsu.png"), W / 2, 880, 700, 440)
     d.rectangle((0, 1150, W, 1400), fill=CREAM)
     draw_rich(d, W / 2, 1185, "ESや面接の相談、\n*無料*でのっています", font(70), 980, 24, align="center")
     f = font(60)
@@ -150,8 +150,9 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     n = sum(len(v) for _, v in days)
     frames = [(cover(start, end, n), 3.0)]
-    for day, items in days:
-        frames.append((day_slide(day, items), min(6.5, 2.2 + 0.45 * len(items))))
+    arts = ["girl_pc_shinken", "item_es", "girl_yaruki", "girl_pc_happy", "scene_mensetsu_aseru", "girl_happy", "scene_shudan_mensetsu"]
+    for k, (day, items) in enumerate(days):
+        frames.append((day_slide(day, items, arts[k % len(arts)]), min(6.5, 2.2 + 0.45 * len(items))))
     frames.append((end_slide(), 3.5))
 
     lst = []

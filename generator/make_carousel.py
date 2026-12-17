@@ -134,7 +134,14 @@ MOOD_ART = {
 def chara(img, s, cx, cy, size, mood):
     """キャラを (cx, cy) を中心に size 四方に収めて置く。s["art"] があればそれを使う。"""
     art = s.get("art") or f"generator/assets/{MOOD_ART[s.get('mood', mood)]}.png"
-    paste_art(img, art, cx, cy, size, size)
+    w = size
+    if not art.startswith("placeholder:"):
+        with Image.open(art) as im:
+            if im.width > im.height * 1.2:  # 横長の場面イラストは横に広げる（右端はそろえる）
+                w = size * 1.5
+                if cx > W / 2:
+                    cx -= (w - size) / 2
+    paste_art(img, art, cx, cy, w, size)
 
 
 def paste_art(img, art, cx, cy, max_w, max_h):
@@ -314,7 +321,7 @@ def slide_story(s, seed):
             y += draw_rich(d, 90, y, para, fs, 900, 20) + 60
     if s.get("art"):
         top = max(y, 760)
-        paste_art(img, s["art"], W / 2, (top + H - 60) / 2, 560, H - 60 - top)
+        paste_art(img, s["art"], W / 2, (top + H - 60) / 2, 860 if "scene_" in s["art"] or "item_" in s["art"] else 560, H - 60 - top)
     return img
 
 

@@ -24,7 +24,8 @@
           "size": 200
         }
       ],
-      "mood": "idea"
+      "mood": "idea",
+      "art": "generator/assets/item_es.png"
     },
     {
       "type": "talk",
@@ -63,7 +64,7 @@
           "band": true
         }
       ],
-      "art": "generator/assets/girl_yaruki.png"
+      "art": "generator/assets/girl_pc_shinken.png"
     },
     {
       "type": "point",
@@ -84,7 +85,7 @@
           "band": true
         }
       ],
-      "art": "generator/assets/girl_happy.png"
+      "art": "generator/assets/scene_online_mensetsu.png"
     },
     {
       "type": "story",

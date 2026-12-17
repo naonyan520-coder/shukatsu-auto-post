@@ -24,7 +24,8 @@
           "size": 150
         }
       ],
-      "mood": "idea"
+      "mood": "idea",
+      "art": "generator/assets/scene_online_mensetsu.png"
     },
     {
       "type": "talk",

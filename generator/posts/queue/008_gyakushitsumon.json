@@ -24,7 +24,8 @@
           "size": 150
         }
       ],
-      "mood": "shock"
+      "mood": "shock",
+      "art": "generator/assets/scene_shudan_mensetsu.png"
     },
     {
       "type": "talk",
@@ -97,7 +98,7 @@
           "band": true
         }
       ],
-      "art": "generator/assets/girl_yatta.png"
+      "art": "generator/assets/scene_online_mensetsu.png"
     },
     {
       "type": "check",

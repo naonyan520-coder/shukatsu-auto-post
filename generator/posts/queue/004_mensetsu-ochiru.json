@@ -24,7 +24,8 @@
           "size": 150
         }
       ],
-      "mood": "zuun"
+      "mood": "zuun",
+      "art": "generator/assets/scene_mensetsu_aseru.png"
     },
     {
       "type": "talk",
@@ -92,7 +93,7 @@
           "band": true
         }
       ],
-      "art": "generator/assets/girl_happy.png"
+      "art": "generator/assets/scene_online_mensetsu.png"
     },
     {
       "type": "check",
