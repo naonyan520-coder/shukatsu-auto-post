@@ -1,6 +1,6 @@
 {
-  "title": "面接に落ちまくった私が10社内定するまで",
-  "caption": "就活、ひとりで抱えこんでいませんか？\n面接に落ちまくっていた私が、3月までに10社内定をもらうまでの話です。\n\n今度は私が相談にのる番。無料で就活の相談をしているので、DMで「相談」と送ってください🌱\n\n#就活 #就活生 #就活相談 #面接対策 #ガクチカ",
+  "title": "面接に落ちまくった私が金融・IT・ホワイト企業で10社内定するまで",
+  "caption": "就活、ひとりで抱えこんでいませんか？\n面接に落ちまくっていた私が、金融・IT・ホワイト企業で3月までに10社内定をもらうまでの話です。\n\n今度は私が相談にのる番。無料で就活の相談をしているので、DMで「相談」と送ってください🌱\n\n#就活 #就活生 #就活相談 #面接対策 #ガクチカ",
   "slides": [
     {
       "type": "cover",
@@ -9,7 +9,7 @@
         222,
         214
       ],
-      "label": "わたしの就活の話",
+      "label": "金融・IT・ホワイト就活",
       "lines": [
         {
           "t": "面接で",
@@ -37,16 +37,25 @@
     {
       "type": "story",
       "head": "就活を始めたころ",
+      "size": 64,
       "paras": [
         "MARCHだし、\nなんとかなると思ってた。",
-        "でも、面接が\n*ぜんぜん通らない*。",
         {
-          "t": "大手アパレルは\n*1次選考*で不合格…",
+          "t": "でも、人材ベンチャーは\n*1次選考*で不合格…",
           "band": true
         }
       ],
-      "art": "generator/assets/girl_zuun.png",
-      "size": 60
+      "art": "generator/assets/girl_odoroki.png"
+    },
+    {
+      "type": "story",
+      "head": "落ちつづけた日々",
+      "size": 68,
+      "paras": [
+        "そこから\n*何社も連続*で落ちた。",
+        "そのたびに\n*気分も落ちこんで*いった。"
+      ],
+      "art": "generator/assets/girl_zuun.png"
     },
     {
       "type": "story",
@@ -55,7 +64,7 @@
         "学生時代にがんばったこと、\n*特になかった*。",
         "長期インターン、長期留学…\nまわりと*比べる毎日*。"
       ],
-      "art": "generator/assets/girl_odoroki.png",
+      "art": "generator/assets/girl_nayamu.png",
       "size": 68
     },
     {
@@ -75,7 +84,7 @@
         "就活のこと、\n*何も知らない*。",
         "このままひとりで続けるのが\n*怖かった*。"
       ],
-      "art": "generator/assets/girl_nayamu.png",
+      "art": "generator/assets/girl_zuun.png",
       "size": 68
     },
     {
@@ -94,8 +103,9 @@
     {
       "type": "story",
       "head": "その結果…",
-      "size": 120,
+      "size": 100,
       "paras": [
+        "金融・IT・\nホワイト企業で",
         "3月までに\n*10社内定*！"
       ],
       "art": "generator/assets/girl_happy.png"
