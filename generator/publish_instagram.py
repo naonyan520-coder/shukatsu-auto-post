@@ -28,8 +28,8 @@ def call(method, path, _quiet=False, **params):
     params["access_token"] = os.environ["IG_ACCESS_TOKEN"]
     data = urllib.parse.urlencode(params).encode()
     url = f"{API}/{path}"
-    if method == "GET":
-        req = urllib.request.Request(url + "?" + data.decode())
+    if method in ("GET", "DELETE"):
+        req = urllib.request.Request(url + "?" + data.decode(), method=method)
     else:
         req = urllib.request.Request(url, data=data, method="POST")
     try:
