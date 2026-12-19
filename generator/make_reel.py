@@ -169,10 +169,9 @@ def main():
     subprocess.run([
         "ffmpeg", "-y", "-loglevel", "error",
         "-f", "concat", "-safe", "0", "-i", str(out / "frames.txt"),
-        "-i", str(ASSETS / "bgm.m4a"),
-        "-filter_complex", f"[0:v]fps=30,format=yuv420p[v];[1:a]atrim=0:{total},afade=t=out:st={total - 2}:d=2[a]",
-        "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-profile:v", "high", "-crf", "20",
-        "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", "-t", str(total),
+        "-vf", "fps=30,format=yuv420p", "-an",  # 音なし（ユーザーの希望）
+        "-c:v", "libx264", "-profile:v", "high", "-crf", "20",
+        "-movflags", "+faststart", "-t", str(total),
         str(out / "reel.mp4"),
     ], check=True)
     (out / "frames.txt").unlink()
