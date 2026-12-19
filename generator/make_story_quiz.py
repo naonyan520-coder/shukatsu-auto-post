@@ -3,7 +3,8 @@
 使い方:
     python generator/make_story_quiz.py 1 -o output/story/1
     （数字は generator/quiz/spi_gengo.json の no）
-出力: q.jpg（問題）/ a.jpg（答えと解説）
+出力: q.jpg（問題）/ a.jpg（答えと解説）/ s.jpg（クイズスタンプ用：問題だけで、真ん中をスタンプ用に空ける）
+      sticker.txt（スタンプに入れる選択肢と正解）
 """
 import argparse
 import json
@@ -68,6 +69,14 @@ def answer(q):
     return img
 
 
+def sticker(q):
+    img, d = base(q, f"No.{q['no']}")
+    draw_rich(d, W / 2, 420, q["q"], font(64), 900, 24, align="center")
+    paste_art(img, str(ASSETS / "girl_pc_shinken.png"), W / 2, 1480, 380, 240)
+    d.text((W / 2, 1720), "タップして答えてね！", font=font(58), fill=RED, anchor="mm")
+    return img
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("no", type=int)
@@ -79,6 +88,11 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     question(q).save(out / "q.jpg", quality=92)
     answer(q).save(out / "a.jpg", quality=92)
+    sticker(q).save(out / "s.jpg", quality=92)
+    lines = [f"{k}：{c.replace(chr(10), '')}" for k, c in zip("ABCD", q["choices"])]
+    (out / "sticker.txt").write_text(
+        "\n".join(lines) + f"\n\n正解：{q['answer']}（{q['choices']['ABCD'.index(q['answer'])].replace(chr(10), '')}）"
+        + f"\n\nかいせつ：{q['exp'].replace('*', '')}\n", encoding="utf-8")
     print(f"できました: {out}（No.{q['no']} {q['type']}）")
 
 

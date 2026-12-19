@@ -1,6 +1,7 @@
 name: post-story
 
-# 毎日 7:43 と 21:43（日本時間）：SPI言語クイズをストーリーに2枚（問題 → 答え）投稿する。
+# 毎日 7:43 と 21:43（日本時間）：SPI言語クイズのストーリーを用意して、GitHubのIssueで知らせる。
+# クイズスタンプはAPIで付けられないので、本人がアプリでスタンプを付けて投稿する（半自動）。
 # 問題は generator/quiz/spi_gengo.json。投稿済みの番号は generator/posts/story_posted.txt。
 on:
   schedule:
@@ -19,6 +20,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 concurrency: post-instagram
 
@@ -49,11 +51,6 @@ jobs:
           echo "今回の問題: No.$no"
           echo "NO=$no" >> "$GITHUB_ENV"
 
-      - name: Check account
-        run: |
-          test -n "$IG_ACCESS_TOKEN" || { echo "Secrets に IG_ACCESS_TOKEN がありません"; exit 1; }
-          python generator/publish_instagram.py --dry-run
-
       - name: Make images
         run: |
           pip install -q pillow
@@ -77,18 +74,39 @@ jobs:
           git add "posts/story/$NO"
           git diff --cached --quiet || { git commit -m "Add story quiz $NO"; git pull --rebase -q; git push; }
           base="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/posts/story/$NO"
-          want=$(sha256sum "posts/story/$NO/a.jpg" | cut -d' ' -f1)
+          want=$(sha256sum "posts/story/$NO/s.jpg" | cut -d' ' -f1)
           for i in $(seq 1 60); do
-            got=$(curl -sfL "$base/a.jpg" | sha256sum | cut -d' ' -f1)
+            got=$(curl -sfL "$base/s.jpg" | sha256sum | cut -d' ' -f1)
             [ "$got" = "$want" ] && break
             sleep 10
           done
           [ "$got" = "$want" ] || { echo "Pages に画像が反映されませんでした"; exit 1; }
           echo "BASE=$base" >> "$GITHUB_ENV"
 
-      - name: Post stories
+      - name: Notify (Issue)
         if: env.MODE == 'publish'
-        run: python generator/publish_instagram.py --story "$BASE/q.jpg" "$BASE/a.jpg"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "@${{ github.repository_owner }} SPIクイズのストーリーができました✏️"
+            echo
+            echo "## 投稿のしかた"
+            echo "1. 下の画像リンクを開いて、長押し →「写真に保存」"
+            echo "2. インスタでストーリーを作り、保存した画像を選ぶ"
+            echo "3. スタンプ →「クイズ」を選び、質問に「答えはどれ？」、下の選択肢A〜Dを入れて、正解をタップ"
+            echo "4. スタンプを画像の真ん中の空いているところに置いて投稿"
+            echo "5. 投稿したら、このお知らせを「Close」して完了"
+            echo
+            echo "## 画像"
+            echo "$BASE/s.jpg"
+            echo
+            echo "## スタンプに入れる選択肢"
+            echo '```'
+            cat "posts/story/$NO/sticker.txt"
+            echo '```'
+          } > body.md
+          gh issue create --title "【投稿してね】SPIクイズ No.$NO" --body-file body.md
 
       - name: Record as posted
         if: env.MODE == 'publish'
