@@ -262,6 +262,7 @@ CTA_DEFAULT = {
     "dm": "DMで「*相談*」と送ってね",
     "sub": "Googleミートでオンラインで話せます",
     "art": "generator/assets/girl_happy.png",
+    "follow": "毎日20時に更新中！ *フォロー*してね",
 }
 
 
@@ -298,6 +299,11 @@ def slide_cta(s, seed):
     draw_rich(d, W / 2, y + 28, s["dm"], fd, 950, 0, align="center")
     if s.get("sub"):
         draw_rich(d, W / 2, y + 160, s["sub"], font(38, "ExtraBold"), 950, 10, align="center")
+    if s.get("follow"):
+        ff = font(44)
+        tw = ff.getlength(s["follow"].replace("*", ""))
+        d.rounded_rectangle((W / 2 - tw / 2 - 40, H - 150, W / 2 + tw / 2 + 40, H - 60), radius=45, fill=YELLOW)
+        draw_rich(d, W / 2, H - 132, s["follow"], ff, 980, 0, align="center")
     return img
 
 
