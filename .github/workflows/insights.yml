@@ -1,0 +1,33 @@
+name: insights
+
+# インスタの数字を集めて reports/insights/ に保存する（毎日 23:37 日本時間＋手動）。
+# 公開リポジトリなので、数字は個人情報を含まないもの（件数・リーチなど）だけを保存する。
+on:
+  schedule:
+    - cron: "37 14 * * *"  # UTC 14:37 = 日本時間 23:37
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: post-instagram
+
+jobs:
+  insights:
+    runs-on: ubuntu-latest
+    env:
+      IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+      IG_USER_ID: "17841467341068413"  # @whiteshukatsu
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Collect
+        run: python generator/insights.py -o reports/insights
+      - name: Save
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add reports/insights
+          git diff --cached --quiet || { git commit -m "Insights $(TZ=Asia/Tokyo date +%F)"; git pull --rebase -q; git push; }
