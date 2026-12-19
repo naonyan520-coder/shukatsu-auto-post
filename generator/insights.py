@@ -14,7 +14,10 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-API = f"https://graph.facebook.com/{os.environ.get('IG_API_VERSION', 'v23.0')}"
+VER = os.environ.get("IG_API_VERSION", "v23.0")
+# 統合ログイン（Facebook）のトークンは graph.facebook.com、Instagramログインのトークンは graph.instagram.com
+HOSTS = [f"https://graph.facebook.com/{VER}", f"https://graph.instagram.com/{VER}"]
+API = HOSTS[0]
 MEDIA_METRICS = ["reach", "views", "saved", "shares", "likes", "comments", "total_interactions",
                  "profile_visits", "follows", "ig_reels_avg_watch_time"]
 ACCOUNT_METRICS = ["reach", "views", "profile_links_taps", "accounts_engaged", "follows_and_unfollows",
@@ -52,7 +55,13 @@ def main():
     now = dt.datetime.now(dt.timezone(dt.timedelta(hours=9)))
     rep = {"at": now.isoformat(timespec="minutes"), "errors": {}}
 
-    acc, err = get(uid, fields="username,followers_count,follows_count,media_count")
+    global API
+    for host in HOSTS:
+        API = host
+        acc, err = get(uid, fields="username,followers_count,follows_count,media_count")
+        if acc:
+            break
+    rep["api"] = API.split("/")[2]
     rep["account"] = acc or {}
     if err:
         rep["errors"]["account"] = err
