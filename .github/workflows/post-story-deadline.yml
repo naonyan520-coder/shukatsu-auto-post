@@ -1,0 +1,87 @@
+name: post-story-deadline
+
+# 毎日 12:43（日本時間）：「今日が締切の会社」をストーリーに1枚投稿する。
+# 締切データは generator/deadlines/28sotsu.json。その日に締切がなければ何もしない。
+on:
+  schedule:
+    - cron: "43 3 * * *"  # UTC 3:43 = 日本時間 12:43
+  workflow_dispatch:
+    inputs:
+      date:
+        description: 日付 YYYY-MM-DD（空なら今日・日本時間）
+        default: ""
+      mode:
+        description: check＝画像を作るだけ / publish＝本当に投稿する
+        type: choice
+        options: [check, publish]
+        default: check
+
+permissions:
+  contents: write
+
+concurrency: post-instagram
+
+jobs:
+  story:
+    runs-on: ubuntu-latest
+    env:
+      IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+      IG_USER_ID: "17841467341068413"  # @whiteshukatsu
+      MODE: ${{ inputs.mode || 'publish' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Make image
+        run: |
+          day="${{ inputs.date }}"
+          [ -n "$day" ] || day=$(TZ=Asia/Tokyo date +%F)
+          echo "DAY=$day" >> "$GITHUB_ENV"
+          pip install -q pillow
+          mkdir -p generator/fonts
+          for w in Bold ExtraBold Black; do
+            curl -sfL -o generator/fonts/MPLUSRounded1c-$w.ttf \
+              "https://raw.githubusercontent.com/google/fonts/main/ofl/mplusrounded1c/MPLUSRounded1c-$w.ttf"
+          done
+          set +e
+          python generator/make_story_deadline.py "$day" -o "posts/story_deadline/$day"
+          code=$?
+          set -e
+          if [ $code -eq 3 ]; then echo "SKIP=1" >> "$GITHUB_ENV"; exit 0; fi
+          exit $code
+
+      - uses: actions/upload-artifact@v4
+        if: env.SKIP != '1'
+        with:
+          name: deadline-${{ env.DAY }}
+          path: posts/story_deadline/${{ env.DAY }}
+
+      - name: Check account
+        if: env.SKIP != '1'
+        run: |
+          test -n "$IG_ACCESS_TOKEN" || { echo "Secrets に IG_ACCESS_TOKEN がありません"; exit 1; }
+          python generator/publish_instagram.py --dry-run
+
+      - name: Publish image on GitHub Pages
+        if: env.SKIP != '1' && env.MODE == 'publish'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "posts/story_deadline/$DAY"
+          git diff --cached --quiet || { git commit -m "Add deadline story $DAY"; git pull --rebase -q; git push; }
+          url="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/posts/story_deadline/$DAY/d.jpg"
+          want=$(sha256sum "posts/story_deadline/$DAY/d.jpg" | cut -d' ' -f1)
+          for i in $(seq 1 60); do
+            got=$(curl -sfL "$url" | sha256sum | cut -d' ' -f1)
+            [ "$got" = "$want" ] && break
+            sleep 10
+          done
+          [ "$got" = "$want" ] || { echo "Pages に画像が反映されませんでした"; exit 1; }
+          echo "URL=$url" >> "$GITHUB_ENV"
+
+      - name: Post story
+        if: env.SKIP != '1' && env.MODE == 'publish'
+        run: python generator/publish_instagram.py --story "$URL"

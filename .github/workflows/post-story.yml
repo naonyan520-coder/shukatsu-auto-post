@@ -1,10 +1,11 @@
 name: post-story
 
-# 毎朝 7:43（日本時間）：SPI言語クイズをストーリーに2枚（問題 → 答え）投稿する。
+# 毎日 7:43 と 21:43（日本時間）：SPI言語クイズをストーリーに2枚（問題 → 答え）投稿する。
 # 問題は generator/quiz/spi_gengo.json。投稿済みの番号は generator/posts/story_posted.txt。
 on:
   schedule:
     - cron: "43 22 * * *"  # UTC 22:43 = 日本時間 翌朝 7:43
+    - cron: "43 12 * * *"  # UTC 12:43 = 日本時間 21:43
   workflow_dispatch:
     inputs:
       no:
