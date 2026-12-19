@@ -1,0 +1,98 @@
+name: post-story
+
+# 毎朝 7:43（日本時間）：SPI言語クイズをストーリーに2枚（問題 → 答え）投稿する。
+# 問題は generator/quiz/spi_gengo.json。投稿済みの番号は generator/posts/story_posted.txt。
+on:
+  schedule:
+    - cron: "43 22 * * *"  # UTC 22:43 = 日本時間 翌朝 7:43
+  workflow_dispatch:
+    inputs:
+      no:
+        description: 問題番号（空なら次の問題）
+        default: ""
+      mode:
+        description: check＝画像を作るだけ / publish＝本当に投稿する
+        type: choice
+        options: [check, publish]
+        default: check
+
+permissions:
+  contents: write
+
+concurrency: post-instagram
+
+jobs:
+  story:
+    runs-on: ubuntu-latest
+    env:
+      IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+      IG_USER_ID: "17841467341068413"  # @whiteshukatsu
+      MODE: ${{ inputs.mode || 'publish' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Pick question
+        run: |
+          touch generator/posts/story_posted.txt
+          no="${{ inputs.no }}"
+          if [ -z "$no" ]; then
+            for n in $(python -c "import json;print(' '.join(str(q['no']) for q in json.load(open('generator/quiz/spi_gengo.json'))))"); do
+              grep -qxF "$n" generator/posts/story_posted.txt || { no=$n; break; }
+            done
+          fi
+          [ -n "$no" ] || { echo "クイズの問題がなくなりました。追加してください"; exit 1; }
+          echo "今回の問題: No.$no"
+          echo "NO=$no" >> "$GITHUB_ENV"
+
+      - name: Check account
+        run: |
+          test -n "$IG_ACCESS_TOKEN" || { echo "Secrets に IG_ACCESS_TOKEN がありません"; exit 1; }
+          python generator/publish_instagram.py --dry-run
+
+      - name: Make images
+        run: |
+          pip install -q pillow
+          mkdir -p generator/fonts
+          for w in Bold ExtraBold Black; do
+            curl -sfL -o generator/fonts/MPLUSRounded1c-$w.ttf \
+              "https://raw.githubusercontent.com/google/fonts/main/ofl/mplusrounded1c/MPLUSRounded1c-$w.ttf"
+          done
+          python generator/make_story_quiz.py "$NO" -o "posts/story/$NO"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: story-${{ env.NO }}
+          path: posts/story/${{ env.NO }}
+
+      - name: Publish images on GitHub Pages
+        if: env.MODE == 'publish'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "posts/story/$NO"
+          git diff --cached --quiet || { git commit -m "Add story quiz $NO"; git pull --rebase -q; git push; }
+          base="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/posts/story/$NO"
+          want=$(sha256sum "posts/story/$NO/a.jpg" | cut -d' ' -f1)
+          for i in $(seq 1 60); do
+            got=$(curl -sfL "$base/a.jpg" | sha256sum | cut -d' ' -f1)
+            [ "$got" = "$want" ] && break
+            sleep 10
+          done
+          [ "$got" = "$want" ] || { echo "Pages に画像が反映されませんでした"; exit 1; }
+          echo "BASE=$base" >> "$GITHUB_ENV"
+
+      - name: Post stories
+        if: env.MODE == 'publish'
+        run: python generator/publish_instagram.py --story "$BASE/q.jpg" "$BASE/a.jpg"
+
+      - name: Record as posted
+        if: env.MODE == 'publish'
+        run: |
+          echo "$NO" >> generator/posts/story_posted.txt
+          git add generator/posts/story_posted.txt
+          git commit -m "Posted story quiz $NO"
+          git pull --rebase -q && git push

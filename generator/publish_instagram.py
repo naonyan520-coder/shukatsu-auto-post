@@ -61,6 +61,7 @@ def main():
     ap.add_argument("--caption-file", help="キャプションのテキストファイル")
     ap.add_argument("--reel", help="リールにする動画の公開URL")
     ap.add_argument("--cover", help="リールの表紙画像の公開URL")
+    ap.add_argument("--story", nargs="+", help="ストーリーにする画像の公開URL（書いた順に投稿）")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 
@@ -73,6 +74,13 @@ def main():
         uid = me["user_id"]
     print(f"投稿先アカウント: @{me['username']}（{API.split('/')[2]}）")
     if args.dry_run:
+        return
+    if args.story:
+        for u in args.story:
+            c = call("POST", f"{uid}/media", media_type="STORIES", image_url=u)["id"]
+            wait_ready(c)
+            post = call("POST", f"{uid}/media_publish", creation_id=c)
+            print("ストーリーを投稿しました:", u, "media id", post["id"])
         return
     if args.caption_file:
         caption = open(args.caption_file, encoding="utf-8").read()
