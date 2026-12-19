@@ -80,6 +80,7 @@ jobs:
         if: env.MODE == 'publish'
         run: |
           pip install -q pillow
+          sudo apt-get install -y -qq ffmpeg >/dev/null
           mkdir -p generator/fonts
           for w in Bold ExtraBold Black; do
             curl -sfL -o generator/fonts/MPLUSRounded1c-$w.ttf \
@@ -87,6 +88,8 @@ jobs:
           done
           python generator/make_carousel.py "$POST" -o "posts/$NAME"
           rm "posts/$NAME/overview.jpg"
+          # 同じ内容のリール（フォローしていない人にも届きやすい）
+          python generator/make_slide_reel.py "posts/$NAME" -o "posts/$NAME/reel" || echo "リールは作れませんでした"
 
       - name: Publish images on GitHub Pages
         if: env.MODE == 'publish'
@@ -94,7 +97,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add "posts/$NAME"
-          git diff --cached --quiet || { git commit -m "Add images for $NAME"; git push; }
+          git diff --cached --quiet || { git commit -m "Add images for $NAME"; git pull --rebase -q; git push; }
           base="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/posts/$NAME"
           # Pages に反映されるまで待つ（最後の画像の中身が一致するまで）
           last=$(ls posts/$NAME/*.jpg | tail -1)
@@ -118,3 +121,16 @@ jobs:
           git add generator/posts/posted.txt
           git commit -m "Posted $NAME"
           git pull --rebase -q && git push
+
+      - name: Post the same content as a reel
+        if: env.MODE == 'publish' && hashFiles(format('posts/{0}/reel/reel.mp4', env.NAME)) != ''
+        continue-on-error: true
+        run: |
+          base="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/posts/$NAME/reel"
+          want=$(sha256sum "posts/$NAME/reel/reel.mp4" | cut -d' ' -f1)
+          for i in $(seq 1 60); do
+            got=$(curl -sfL "$base/reel.mp4" | sha256sum | cut -d' ' -f1)
+            [ "$got" = "$want" ] && break
+            sleep 10
+          done
+          python generator/publish_instagram.py --caption-from "$POST" --reel "$base/reel.mp4" --cover "$base/cover.jpg" --no-feed

@@ -61,6 +61,7 @@ def main():
     ap.add_argument("--caption-file", help="キャプションのテキストファイル")
     ap.add_argument("--reel", help="リールにする動画の公開URL")
     ap.add_argument("--cover", help="リールの表紙画像の公開URL")
+    ap.add_argument("--no-feed", action="store_true", help="リールをフィード（プロフィールの一覧）に出さない")
     ap.add_argument("--story", nargs="+", help="ストーリーにする画像の公開URL（書いた順に投稿）")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
@@ -88,7 +89,8 @@ def main():
         caption = json.load(open(args.caption_from, encoding="utf-8"))["caption"]
 
     if args.reel:
-        params = dict(media_type="REELS", video_url=args.reel, caption=caption, share_to_feed="true")
+        params = dict(media_type="REELS", video_url=args.reel, caption=caption,
+                      share_to_feed="false" if args.no_feed else "true")
         if args.cover:
             params["cover_url"] = args.cover
         c = call("POST", f"{uid}/media", **params)["id"]

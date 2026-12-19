@@ -1,0 +1,64 @@
+name: post-slide-reel
+
+# もう投稿したカルーセル（posts/<名前>/ の画像）から、同じ内容のリールを作って投稿する（手動）。
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: posts/ の中のフォルダ名（例 001_gakuchika-nai）
+      post:
+        description: キャプションを持つ投稿JSONのパス
+      mode:
+        description: check＝動画を作るだけ / publish＝本当に投稿する
+        type: choice
+        options: [check, publish]
+        default: check
+
+permissions:
+  contents: write
+
+concurrency: post-instagram
+
+jobs:
+  reel:
+    runs-on: ubuntu-latest
+    env:
+      IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+      IG_USER_ID: "17841467341068413"  # @whiteshukatsu
+      NAME: ${{ inputs.name }}
+      POST: ${{ inputs.post }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Make reel
+        run: |
+          pip install -q pillow
+          sudo apt-get install -y -qq ffmpeg >/dev/null
+          mkdir -p generator/fonts
+          for w in Bold ExtraBold Black; do
+            curl -sfL -o generator/fonts/MPLUSRounded1c-$w.ttf \
+              "https://raw.githubusercontent.com/google/fonts/main/ofl/mplusrounded1c/MPLUSRounded1c-$w.ttf"
+          done
+          python generator/make_slide_reel.py "posts/$NAME" -o "posts/$NAME/reel"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reel-${{ inputs.name }}
+          path: posts/${{ inputs.name }}/reel
+      - name: Publish on Pages and post
+        if: inputs.mode == 'publish'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "posts/$NAME/reel"
+          git diff --cached --quiet || { git commit -m "Add reel for $NAME"; git pull --rebase -q; git push; }
+          base="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/posts/$NAME/reel"
+          want=$(sha256sum "posts/$NAME/reel/reel.mp4" | cut -d' ' -f1)
+          for i in $(seq 1 60); do
+            got=$(curl -sfL "$base/reel.mp4" | sha256sum | cut -d' ' -f1)
+            [ "$got" = "$want" ] && break
+            sleep 10
+          done
+          [ "$got" = "$want" ] || { echo "Pages に動画が反映されませんでした"; exit 1; }
+          python generator/publish_instagram.py --caption-from "$POST" --reel "$base/reel.mp4" --cover "$base/cover.jpg" --no-feed
