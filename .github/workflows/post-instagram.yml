@@ -123,7 +123,8 @@ jobs:
           git pull --rebase -q && git push
 
       - name: Post the same content as a reel
-        if: env.MODE == 'publish' && hashFiles(format('posts/{0}/reel/reel.mp4', env.NAME)) != ''
+        # 音を決めるまで止めている（vars.SLIDE_REEL を 'on' にすると再開）
+        if: env.MODE == 'publish' && vars.SLIDE_REEL == 'on' && hashFiles(format('posts/{0}/reel/reel.mp4', env.NAME)) != ''
         continue-on-error: true
         run: |
           base="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/posts/$NAME/reel"
