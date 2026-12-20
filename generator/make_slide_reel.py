@@ -15,12 +15,12 @@ from PIL import Image, ImageDraw
 sys.path.insert(0, str(Path(__file__).parent))
 import json  # noqa: E402
 
-from make_carousel import INK, RED, WHITE, draw_rich, font  # noqa: E402
+from make_carousel import INK, WHITE, font  # noqa: E402
 
 W, H = 1080, 1920
 ASSETS = Path(__file__).parent / "assets"
 FIRST, EACH = 2.0, 3.0  # 1枚目は短く、2枚目以降は読める長さ
-# 最初の3秒でスワイプされないように、1枚目は「問いかけ」を大きく出して、少しずつズームする
+# 最初の3秒でスワイプされないように、1枚目は「問いかけ」を大きく出す
 
 
 def frame(slide, top_text):
@@ -35,18 +35,63 @@ def frame(slide, top_text):
     return img
 
 
+def wrap_hook(text, f, max_w):
+    """言葉の途中で改行しないように、文節ごとに区切って行の長さをそろえる。"""
+    try:
+        import budoux
+        parts = budoux.load_default_japanese_parser().parse(text)
+    except ImportError:
+        parts = list(text)
+    merged = []  # 変な切れ目を直す：記号は前に、「という」は後ろの言葉にくっつける
+    for ph in parts:
+        if merged and ph[0] in "、。…！？」』）":
+            merged[-1] += ph
+        elif merged and ph.startswith("いう") and merged[-1].endswith("と"):
+            merged[-1] = merged[-1][:-1]
+            merged.append("と" + ph)
+        elif merged and merged[-1] in ("という", "と言う"):
+            merged[-1] += ph
+        else:
+            merged.append(ph)
+    parts = [ph for ph in merged if ph]
+
+    def greedy(limit):
+        lines, cur = [], ""
+        for ph in parts:
+            if cur and f.getlength(cur + ph) > limit:
+                lines.append(cur)
+                cur = ph
+            else:
+                cur += ph
+        return lines + [cur]
+
+    n = len(greedy(max_w))
+    target = f.getlength(text) / n
+    for k in range(0, 40):  # 行数を増やさない範囲で、なるべく均等に
+        lines = greedy(min(max_w, target * (1 + k * 0.03)))
+        if len(lines) <= n:
+            return lines
+    return greedy(max_w)
+
+
 def opener(slide, hook):
     """1枚目：上に大きな問いかけ、下に表紙。"""
     bg = slide.getpixel((8, 8))
     img = Image.new("RGB", (W, H), bg)
     d = ImageDraw.Draw(img)
-    f = font(76)
-    from make_carousel import layout_rich
-    n = len(layout_rich(hook, f, 980))
-    h = n * f.size + (n - 1) * 18
+    size = 76
+    while True:
+        f = font(size)
+        lines = wrap_hook(hook, f, 960)
+        if all(f.getlength(ln) <= 960 for ln in lines) and len(lines) <= 3 or size <= 50:
+            break
+        size -= 4
+    gap = 18
+    h = len(lines) * f.size + (len(lines) - 1) * gap
     y0 = (560 - h) / 2 + 10
     d.rounded_rectangle((20, y0 - 40, W - 20, y0 + h + 40), radius=40, fill=WHITE)
-    draw_rich(d, W / 2, y0, hook, f, 980, 18, align="center")
+    for i, ln in enumerate(lines):
+        d.text((W / 2, y0 + i * (f.size + gap)), ln, font=f, fill=INK, anchor="mt")
     img.paste(slide.resize((W, 1350)), (0, 570))
     return img
 
@@ -59,7 +104,8 @@ def main():
     args = ap.parse_args()
     hook = ""
     if args.post:
-        hook = json.load(open(args.post, encoding="utf-8"))["caption"].split("\n")[0].strip()
+        d = json.load(open(args.post, encoding="utf-8"))
+        hook = d.get("hook") or d["caption"].split("\n")[0].strip()  # 長いときは JSON の hook で短い問いかけを指定
     files = sorted(p for p in Path(args.slides).glob("[0-9][0-9].jpg"))
     if len(files) < 2:
         raise SystemExit("カルーセル画像が見つかりません")
@@ -75,26 +121,17 @@ def main():
         if i == 0:
             im.save(out / "cover.jpg", quality=92)
         lst.append(f"file '{p.name}'\nduration {FIRST if i == 0 else EACH}")
-    (out / "frames.txt").write_text("\n".join(lst) + "\n")
     total = FIRST + EACH * (len(files) - 1)
-    # 1枚目だけ少しずつズーム（動きがあるとスワイプされにくい）
-    fps = 30
-    zoom = f"zoompan=z='1+0.06*on/{int(FIRST * fps)}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={W}x{H}:fps={fps}"
-    lst0 = lst[1:]
-    (out / "rest.txt").write_text("\n".join(lst0 + [f"file '{p.name}'"]) + "\n")
+    lst.append(f"file '{p.name}'")
+    (out / "frames.txt").write_text("\n".join(lst) + "\n")
     subprocess.run([
         "ffmpeg", "-y", "-loglevel", "error",
-        "-loop", "1", "-framerate", str(fps), "-t", str(FIRST), "-i", str(out / "f00.jpg"),
-        "-f", "concat", "-safe", "0", "-i", str(out / "rest.txt"),
-        "-filter_complex",
-        f"[0:v]scale={W * 2}:{H * 2},{zoom},trim=duration={FIRST},setsar=1,format=yuv420p[a];"
-        f"[1:v]fps={fps},setsar=1,format=yuv420p[b];[a][b]concat=n=2:v=1:a=0[v]",
-        "-map", "[v]", "-an",  # 音なし（ユーザーの希望）
+        "-f", "concat", "-safe", "0", "-i", str(out / "frames.txt"),
+        "-vf", "fps=30,format=yuv420p", "-an",  # 音なし（ユーザーの希望）
         "-c:v", "libx264", "-profile:v", "high", "-crf", "20",
         "-movflags", "+faststart", "-t", str(total),
         str(out / "reel.mp4"),
     ], check=True)
-    (out / "rest.txt").unlink()
     (out / "frames.txt").unlink()
     for p in out.glob("f[0-9][0-9].jpg"):
         p.unlink()

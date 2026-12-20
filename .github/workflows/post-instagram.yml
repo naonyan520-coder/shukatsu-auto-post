@@ -79,7 +79,7 @@ jobs:
       - name: Make images
         if: env.MODE == 'publish'
         run: |
-          pip install -q pillow
+          pip install -q pillow budoux
           sudo apt-get install -y -qq ffmpeg >/dev/null
           mkdir -p generator/fonts
           for w in Bold ExtraBold Black; do
