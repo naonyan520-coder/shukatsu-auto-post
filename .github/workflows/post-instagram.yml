@@ -3,12 +3,14 @@ name: post-instagram
 # 投稿JSONからカルーセル画像を作り、GitHub Pagesで公開してからインスタに投稿する。
 # - 毎日 20:23（日本時間）：generator/posts/queue/ の中で、まだ投稿していないものを名前順に1本投稿
 # - 2026/12/20〜12/26 だけは 7:23 と 12:23 にも投稿（1日3本）。それ以外の日は朝と昼はスキップ
+# - 2026/12/21 だけは 17:23 にも投稿（1日4本）
 # - 手動実行：投稿JSONを指定して、check（確認だけ）か publish（投稿）
 on:
   schedule:
     - cron: "23 11 * * *"  # UTC 11:23 = 日本時間 20:23
     - cron: "23 22 * * *"  # UTC 22:23 = 日本時間 翌朝 7:23（最初の1週間だけ）
     - cron: "23 3 * * *"   # UTC 3:23 = 日本時間 12:23（最初の1週間だけ）
+    - cron: "23 8 * * *"   # UTC 8:23 = 日本時間 17:23（2026/12/21だけ、1日4本の日）
   workflow_dispatch:
     inputs:
       post:
@@ -39,6 +41,7 @@ jobs:
             # 朝・昼の追加投稿は 12/20〜12/26（日本時間）だけ
             if [[ "$today" < "2026-12-20" || "$today" > "2026-12-26" ]]; then run=false; fi
           fi
+          if [ "${{ github.event.schedule }}" = "23 8 * * *" ] && [ "$today" != "2026-12-21" ]; then run=false; fi
           echo "日本時間 $today / 実行: $run"
           echo "run=$run" >> "$GITHUB_OUTPUT"
 
