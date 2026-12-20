@@ -89,7 +89,7 @@ jobs:
           python generator/make_carousel.py "$POST" -o "posts/$NAME"
           rm "posts/$NAME/overview.jpg"
           # 同じ内容のリール（フォローしていない人にも届きやすい）
-          python generator/make_slide_reel.py "posts/$NAME" -o "posts/$NAME/reel" || echo "リールは作れませんでした"
+          python generator/make_slide_reel.py "posts/$NAME" -o "posts/$NAME/reel" --post "$POST" || echo "リールは作れませんでした"
 
       - name: Publish images on GitHub Pages
         if: env.MODE == 'publish'

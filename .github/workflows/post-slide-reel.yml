@@ -41,7 +41,7 @@ jobs:
             curl -sfL -o generator/fonts/MPLUSRounded1c-$w.ttf \
               "https://raw.githubusercontent.com/google/fonts/main/ofl/mplusrounded1c/MPLUSRounded1c-$w.ttf"
           done
-          python generator/make_slide_reel.py "posts/$NAME" -o "posts/$NAME/reel"
+          python generator/make_slide_reel.py "posts/$NAME" -o "posts/$NAME/reel" --post "$POST"
       - uses: actions/upload-artifact@v4
         with:
           name: reel-${{ inputs.name }}
