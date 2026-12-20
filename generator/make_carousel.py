@@ -618,48 +618,40 @@ def slide_v2cta(s, seed):
 
 
 def slide_v2company(s, seed):
-    """企業カード：上にタブ（01〜05）、白いノートに会社カード3枚、下にキャラのひと言"""
+    """企業カード：上に見出し、番号つきの会社カード3枚、下にキャラのひと言"""
     bg = theme(s)
     dark = tuple(max(c - 90, 0) for c in bg)
     img = Image.new("RGB", (W, H), bg)
     d = ImageDraw.Draw(img)
-    tabs, cur = s.get("tabs", 5), s.get("tab", 1)
-    tw = 150
-    x0 = (W - tabs * (tw + 8)) / 2
-    for i in range(tabs):
-        on = (i + 1 == cur)
-        d.rounded_rectangle((x0 + i * (tw + 8), 40 if on else 52, x0 + i * (tw + 8) + tw, 110), radius=12,
-                            fill=POINT_BG if on else tuple(max(c - 40, 0) for c in bg))
-        d.text((x0 + i * (tw + 8) + tw / 2, 80), f"{i + 1:02d}", font=font(40, "Black"),
-               fill=INK if on else WHITE, anchor="mm")
-    d.rounded_rectangle((30, 100, W - 30, 1110), radius=24, fill=POINT_BG)
-    for yy in range(150, 1080, 62):  # ノートのリング
-        d.rounded_rectangle((18, yy, 62, yy + 22), radius=11, fill=dark)
+    pw = pill(d, 50, 40, s.get("label", ""), font(38, "Black"), fill=INK) if s.get("label") else 0
+    draw_rich(d, 50 + pw + 24, 44, s.get("head", ""), fit_font(s.get("head", "").replace("*", ""), W - 120 - pw, 56), W - 120 - pw, 8)
     y = 140
     for c in s["companies"]:
-        ch = 290
-        d.rounded_rectangle((90, y, W - 70, y + ch), radius=18, fill=WHITE, outline=dark, width=4)
-        d.rounded_rectangle((90, y, W - 70, y + 86), radius=18, fill=dark)
-        d.rectangle((90, y + 60, W - 70, y + 86), fill=dark)
-        pw = pill(d, 112, y + 14, c["tag"], font(30, "Black"), fill=WHITE, col=dark)
-        d.text((112 + pw + 20, y + 43), c["name"], font=fit_font(c["name"], W - 70 - 112 - pw - 40, 52), fill=WHITE, anchor="lm")
-        fl, fv, fu = font(30, "Black"), font(66, "Black"), font(30, "ExtraBold")
-        row = y + 115
-        for k, (lab, val, unit) in enumerate(c["stats"][:2]):
-            x = 112 + k * 440
-            d.rounded_rectangle((x, row, x + 170, row + 52), radius=10, fill=SOFT_RED)
-            d.text((x + 85, row + 26), lab, font=fl, fill=RED, anchor="mm")
-            d.text((x + 190, row + 30), val, font=fv, fill=INK, anchor="lm")
-            d.text((x + 194 + fv.getlength(val), row + 40), unit, font=fu, fill=INK, anchor="lm")
-        row += 95
-        d.rounded_rectangle((112, row, 282, row + 52), radius=10, fill=MARKER)
-        d.text((197, row + 26), "ポイント", font=fl, fill=INK, anchor="mm")
-        d.text((300, row + 26), c["point"], font=fit_font(c["point"], W - 70 - 320, 38, "ExtraBold", 26), fill=INK, anchor="lm")
-        y += ch + 25
+        ch = 272
+        d.rounded_rectangle((50, y + 8, W - 42, y + ch + 8), radius=26, fill=dark)  # 影
+        d.rounded_rectangle((42, y, W - 50, y + ch), radius=26, fill=WHITE)
+        d.rounded_rectangle((42, y, 172, y + ch), radius=26, fill=RED)
+        d.rectangle((140, y, 172, y + ch), fill=RED)
+        d.text((107, y + ch / 2 - 20), c["no"], font=font(64, "Black"), fill=WHITE, anchor="mm")
+        d.text((107, y + ch / 2 + 40), "位" if s.get("rank") else "", font=font(30, "Black"), fill=WHITE, anchor="mm")
+        x = 200
+        tw = pill(d, x, y + 22, c["tag"], font(28, "Black"), fill=bg, col=INK)
+        d.text((x + tw + 18, y + 48), c["name"], font=fit_font(c["name"], W - 80 - x - tw - 18, 54), fill=INK, anchor="lm")
+        d.line((x, y + 92, W - 80, y + 92), fill=(225, 225, 225), width=3)
+        for k, (lab, val, unit, col) in enumerate([("平均年収", c["pay"], "万円", RED), ("勤続年数", c["years"], "年", BLUE)]):
+            xx = x + k * 420
+            d.text((xx, y + 126), lab, font=font(30, "Black"), fill=(120, 120, 120), anchor="lm")
+            fv = font(76, "Black")
+            d.text((xx, y + 188), val, font=fv, fill=col, anchor="lm")
+            d.text((xx + fv.getlength(val) + 6, y + 203), unit, font=font(32, "Black"), fill=col, anchor="lm")
+        d.text((x, y + 240), c["sub"], font=fit_font(c["sub"], W - 100 - x, 32, "ExtraBold", 22), fill=(110, 110, 110), anchor="lm")
+        y += ch + 24
     if s.get("src"):
-        d.text((W - 60, 1085), s["src"], font=font(24, "ExtraBold"), fill=(150, 150, 150), anchor="rm")
-    paste_art(img, art_path(s.get("art", "girl_happy")), W - 140, 1235, 220, 210)
-    draw_rich(d, 60, 1150, s.get("say", ""), font(40, "Black"), 800, 10)
+        d.text((W - 50, y + 6), s["src"], font=font(24, "ExtraBold"), fill=tuple(max(c - 120, 0) for c in bg), anchor="ra")
+    d.rounded_rectangle((42, 1105, W - 260, 1310), radius=30, fill=WHITE)
+    d.polygon([(W - 262, 1190), (W - 225, 1215), (W - 262, 1235)], fill=WHITE)
+    draw_rich(d, 75, 1135, s.get("say", ""), font(40, "Black"), W - 340, 12)
+    paste_art(img, art_path(s.get("art", "girl_happy")), W - 125, 1215, 210, 230)
     return img
 
 
