@@ -52,18 +52,28 @@ def parse_rich(text):
 
 
 def layout_rich(text, f, max_w):
-    lines, cur = [], []
+    lines, cur, para = [], [], []
+    def end_para():
+        # 段落の最後の行が1〜3文字だけ（「か」「ます」など）にならないよう、前の行から文字を回す
+        if len(para) >= 2 and 0 < len(para[-1]) <= 3 and len(para[-2]) > 8:
+            n = 4 - len(para[-1])
+            para[-1][:0] = para[-2][-n:]
+            del para[-2][-n:]
+        lines.extend(para)
+        para.clear()
     for ch, col in parse_rich(text):
         if ch == "\n":
-            lines.append(cur)
+            para.append(cur)
+            end_para()
             cur = []
             continue
         trial = "".join(c for c, _ in cur) + ch
         if cur and f.getlength(trial) > max_w and ch not in NO_LINE_START:
-            lines.append(cur)
+            para.append(cur)
             cur = []
         cur.append((ch, col))
-    lines.append(cur)
+    para.append(cur)
+    end_para()
     return lines
 
 
@@ -358,7 +368,231 @@ def slide_es(s, seed):
     return img
 
 
-SLIDES = {"story": slide_story, "cover": slide_cover, "talk": slide_talk, "point": slide_point, "check": slide_check, "cta": slide_cta, "es": slide_es}
+# ================================================================ v2 デザイン（2026-12-21〜）
+# 参考：伸びている就活アカの「色背景の大きい表紙／1枚1ポイント＋絵＋吹き出し＋Point!／チェックリスト」
+THEMES = {
+    "pink": (248, 222, 228), "lavender": (232, 224, 243), "sky": (205, 232, 240),
+    "mint": (214, 238, 224), "lemon": (252, 243, 205), "peach": (253, 228, 210),
+}
+MARKER = (255, 234, 100)
+POINT_BG = (251, 243, 226)
+SOFT_RED = (253, 236, 234)
+
+
+def theme(s):
+    return THEMES.get(s.get("theme", "pink"), THEMES["pink"])
+
+
+def fit_font(text, max_w, size, weight="Black", min_size=40):
+    t = text.replace("*", "")
+    while size > min_size and font(size, weight).getlength(t) > max_w:
+        size -= 4
+    return font(size, weight)
+
+
+def art_path(name):
+    return name if "/" in name else f"generator/assets/{name}.png"
+
+
+def notch_line(d, y, col=INK):
+    d.line((60, y, W / 2 - 24, y), fill=col, width=4)
+    d.line((W / 2 - 24, y, W / 2, y + 22, W / 2 + 24, y), fill=col, width=4, joint="curve")
+    d.line((W / 2 + 24, y, W - 60, y), fill=col, width=4)
+
+
+def pill(d, x, y, text, f, fill=RED, col=WHITE, center=False):
+    tw = f.getlength(text)
+    if center:
+        x -= (tw + 56) / 2
+    d.rounded_rectangle((x, y, x + tw + 56, y + f.size + 28), radius=(f.size + 28) // 2, fill=fill)
+    d.text((x + 28, y + 14), text, font=f, fill=col)
+    return tw + 56
+
+
+def slide_v2cover(s, seed):
+    """色背景＋白い角丸カード＋特大の見出し（行ごとに色・マーカー指定）＋キャラ"""
+    img = Image.new("RGB", (W, H), theme(s))
+    d = ImageDraw.Draw(img)
+    pill(d, W / 2, 60, s.get("label", "28卒・27卒 必見"), font(42, "Black"), fill=INK, center=True)
+    d.rounded_rectangle((50, 160, W - 50, 1190), radius=70, fill=WHITE)
+    rows = []
+    for r in s["lines"]:
+        f = fit_font(r["t"], r.get("w", 880), r.get("size", 170))
+        rows.append((r, f))
+    gap = 26
+    area = s.get("area", 800)
+    total = sum(f.size for _, f in rows) + gap * (len(rows) - 1)
+    if total > area:  # 入りきらなければ全体を縮める
+        k = (area - gap * (len(rows) - 1)) / (total - gap * (len(rows) - 1))
+        rows = [(r, font(int(f.size * k), "Black")) for r, f in rows]
+        total = sum(f.size for _, f in rows) + gap * (len(rows) - 1)
+    y = 210 + (area - total) / 2
+    for r, f in rows:
+        tw = f.getlength(r["t"])
+        x = W / 2 - tw / 2 if s.get("center", True) else 110
+        if r.get("hl"):
+            d.rectangle((x - 10, y + f.size * 0.55, x + tw + 10, y + f.size * 1.08), fill=MARKER)
+        col = RED if r.get("c") == "red" else (BLUE if r.get("c") == "blue" else INK)
+        d.text((x, y), r["t"], font=f, fill=col)
+        y += f.size + gap
+    if s.get("sub"):
+        draw_rich(d, 110, 1060, s["sub"], font(46, "ExtraBold"), 600, 10)
+    paste_art(img, art_path(s.get("art", "girl_yaruki")), 860, 1100, 360, 300)
+    draw_rich(d, W / 2, 1240, s.get("foot", "保存して*あとで見返してね*"), font(48, "Black"), 1000, 0, align="center")
+    return img
+
+
+def slide_v2point(s, seed):
+    """見出し → 区切り線 → 絵 → 吹き出し（目線） → Point!（具体例）。下からそろえて余白を絵に回す"""
+    img = Image.new("RGB", (W, H), WHITE)
+    d = ImageDraw.Draw(img)
+    y = 70
+    if s.get("no"):
+        pill(d, W / 2, y, s["no"], font(40, "Black"), fill=RED, center=True)
+        y += 100
+    fh = font(s.get("hsize", 68), "Black")
+    y += draw_rich(d, W / 2, y, s["heading"], fh, 960, 16, align="center") + 36
+    notch_line(d, y)
+    top = y + 40
+    # 下から：Point! ボックス
+    fp = font(s.get("psize", 42), "ExtraBold")
+    _, ph = rich_size(s["point"], fp, 900, 14)
+    pb = H - 60
+    pt = pb - ph - 120
+    d.rounded_rectangle((50, pt, W - 50, pb), radius=24, fill=POINT_BG)
+    d.text((W / 2, pt + 40), s.get("ptitle", "Point!"), font=font(44, "Black"), fill=RED, anchor="mm")
+    tw = font(44, "Black").getlength(s.get("ptitle", "Point!"))
+    d.line((W / 2 - tw / 2, pt + 70, W / 2 + tw / 2, pt + 70), fill=RED, width=3)
+    d.line((W / 2 - tw / 2, pt + 77, W / 2 + tw / 2, pt + 77), fill=RED, width=3)
+    draw_rich(d, W / 2, pt + 95, s["point"], fp, 900, 14, align="center")
+    # 吹き出し
+    bt = pt
+    if s.get("voice"):
+        fv = font(s.get("vsize", 44), "ExtraBold")
+        _, vh = rich_size(s["voice"], fv, 820, 12)
+        bb = pt - 30
+        bt = bb - vh - 70
+        d.rounded_rectangle((60 + 4, bt + 6, W - 60 + 4, bb + 6), radius=20, fill=(225, 225, 225))
+        d.rounded_rectangle((60, bt, W - 60, bb), radius=20, fill=WHITE, outline=(205, 205, 205), width=3)
+        draw_rich(d, W / 2, bt + 35, s["voice"], fv, 820, 12, align="center")
+        pill(d, 50, bt - 44, s.get("vtag", "面接官はここを見てる"), font(34, "Black"))
+        bt -= 50
+    # 残りに絵
+    ah = bt - top - 20
+    if s.get("art") and ah > 120:
+        paste_art(img, art_path(s["art"]), W / 2, top + ah / 2, 640, ah)
+    return img
+
+
+def slide_v2list(s, seed):
+    """色背景のチェックリスト：見出し（左にキャラ）＋白いカードに □ 項目＋下にひと言"""
+    img = Image.new("RGB", (W, H), theme(s))
+    d = ImageDraw.Draw(img)
+    has_art = bool(s.get("art"))
+    ft = fit_font(s["title"], 760 if has_art else 960, s.get("tsize", 84))
+    tx = 250 if has_art else 60
+    tw = (W - 60 - tx)
+    _, th = rich_size(s["title"], ft, tw, 8)
+    draw_rich(d, tx + tw / 2, 70, s["title"], ft, tw, 8, align="center")
+    if has_art:
+        paste_art(img, art_path(s["art"]), 140, 70 + th / 2, 210, max(th + 30, 190))
+    items = s["items"]
+    ff = font(50, "Black")
+    fh = rich_size(s["footer"], ff, 960, 12)[1] + 70 if s.get("footer") else 0
+    ct = max(70 + th + 40, 230)
+    avail = H - 50 - ct - fh
+    for size in range(s.get("isize", 52), 30, -2):  # 入る中でいちばん大きい文字にする
+        fi = font(size, "ExtraBold")
+        ih = [rich_size(t, fi, 800, 8)[1] for t in items]
+        gap = int(size * 0.75)
+        chh = sum(ih) + gap * (len(items) - 1) + 90
+        if chh <= avail:
+            break
+    d.rounded_rectangle((50, ct, W - 50, ct + chh), radius=26, fill=WHITE, outline=tuple(max(c - 40, 0) for c in theme(s)), width=4)
+    y = ct + 45
+    bs = int(fi.size * 0.8)
+    for t, h in zip(items, ih):
+        d.rectangle((92, y + fi.size * 0.15, 92 + bs, y + fi.size * 0.15 + bs), outline=INK, width=4)
+        draw_rich(d, 92 + bs + 30, y, t, fi, 800, 8)
+        y += h + gap
+    if s.get("footer"):
+        fy = ct + chh + (H - ct - chh - fh + 70) / 2 - 10
+        draw_rich(d, W / 2, fy, s["footer"], ff, 960, 12, align="center")
+    return img
+
+
+def slide_v2compare(s, seed):
+    """NG → OK の書きかえ。上に見出し、下に「なぜ？」。中身は上下中央にそろえる"""
+    img = Image.new("RGB", (W, H), WHITE)
+    d = ImageDraw.Draw(img)
+    y = 70
+    if s.get("no"):
+        pill(d, W / 2, y, s["no"], font(40, "Black"), fill=INK, center=True)
+        y += 100
+    y += draw_rich(d, W / 2, y, s["heading"], font(s.get("hsize", 68), "Black"), 960, 14, align="center") + 36
+    notch_line(d, y)
+    y += 40
+    fx = font(s.get("size", 48), "ExtraBold")
+    fw = font(42, "ExtraBold")
+    _, nh = rich_size(s["ng"], fx, 860, 16)
+    _, oh = rich_size(s["ok"], fx, 860, 16)
+    wh = rich_size(s["why"], fw, 900, 14)[1] + 120 if s.get("why") else 0
+    block = (nh + 100) + 110 + (oh + 100) + (60 + wh if wh else 0)
+    y += max((H - 50 - y - block) / 2, 30)
+    d.rounded_rectangle((50, y, W - 50, y + nh + 100), radius=24, fill=(238, 238, 238))
+    pill(d, 70, y - 28, "NG", font(40, "Black"), fill=(120, 120, 120))
+    draw_rich(d, 100, y + 55, s["ng"], fx, 860, 16, base=(110, 110, 110))
+    y += nh + 100 + 25
+    d.polygon([(W / 2 - 55, y), (W / 2 + 55, y), (W / 2, y + 60)], fill=RED)
+    y += 85
+    d.rounded_rectangle((50, y, W - 50, y + oh + 100), radius=24, fill=SOFT_RED, outline=RED, width=5)
+    pill(d, 70, y - 28, "OK", font(40, "Black"))
+    draw_rich(d, 100, y + 55, s["ok"], fx, 860, 16)
+    y += oh + 100 + 60
+    if wh:
+        d.rounded_rectangle((50, y, W - 50, y + wh), radius=24, fill=POINT_BG)
+        d.text((W / 2, y + 42), "なぜ？", font=font(44, "Black"), fill=RED, anchor="mm")
+        draw_rich(d, W / 2, y + 85, s["why"], fw, 900, 14, align="center")
+    return img
+
+
+def slide_v2cta(s, seed):
+    """最後の1枚：プロフィール風カード＋フォロー＆DM相談の呼びかけ"""
+    img = Image.new("RGB", (W, H), (252, 246, 232))
+    d = ImageDraw.Draw(img)
+    d.text((W / 2, 110), s.get("head", "＼ 就活は「準備」したもん勝ち！ ／"), font=fit_font(s.get("head", "＼ 就活は「準備」したもん勝ち！ ／"), 980, 60), fill=INK, anchor="mm")
+    # 六角形のバナー
+    y0, y1 = 190, 470
+    pts = [(40, (y0 + y1) / 2), (110, y0), (W - 110, y0), (W - 40, (y0 + y1) / 2), (W - 110, y1), (110, y1)]
+    d.polygon([(x + 8, y + 10) for x, y in pts], fill=INK)
+    d.polygon(pts, fill=WHITE, outline=INK, width=8)
+    draw_rich(d, W / 2, y0 + 55, s.get("banner", "見返すだけで\n*選考の準備*が進む！"), font(76, "Black"), 900, 24, align="center")
+    # プロフィール風カード
+    cy = 540
+    d.rounded_rectangle((130, cy, W - 130, cy + 420), radius=18, fill=WHITE, outline=(225, 225, 225), width=3)
+    d.ellipse((165, cy + 35, 335, cy + 205), fill=(250, 238, 232), outline=(235, 120, 150), width=6)
+    paste_art(img, "generator/assets/girl_happy.png", 250, cy + 122, 140, 150)
+    d.text((370, cy + 60), "@whiteshukatsu", font=font(42, "Black"), fill=INK)
+    for i, t in enumerate(["ガクチカなしでもホワイト企業10社内定", "ES・面接の「型」を毎日更新中", "DMで無料の就活相談やってます"]):
+        d.text((370, cy + 125 + i * 44), t, font=font(28, "Bold"), fill=INK)
+    bx0, by0, bx1, by1 = 170, cy + 300, 560, cy + 380
+    d.rounded_rectangle((bx0 - 8, by0 - 8, bx1 + 8, by1 + 8), radius=20, outline=RED, width=6)
+    d.rounded_rectangle((bx0, by0, bx1, by1), radius=14, fill=(76, 98, 240))
+    d.text(((bx0 + bx1) / 2, (by0 + by1) / 2), "フォロー", font=font(40, "Black"), fill=WHITE, anchor="mm")
+    d.rounded_rectangle((590, by0, W - 170, by1), radius=14, fill=(236, 236, 240))
+    d.text(((590 + W - 170) / 2, (by0 + by1) / 2), "メッセージ", font=font(38, "Black"), fill=INK, anchor="mm")
+    draw_rich(d, W / 2, 1010, s.get("main", "今すぐ*フォロー*して\n年明けの選考に備えよう"), font(66, "Black"), 980, 18, align="center")
+    fd = font(46, "Black")
+    msg = s.get("dm", "迷ったらDMで「*相談*」と送ってね（無料）")
+    tw = fd.getlength(msg.replace("*", ""))
+    d.rounded_rectangle((W / 2 - tw / 2 - 40, 1205, W / 2 + tw / 2 + 40, 1295), radius=45, fill=MARKER)
+    draw_rich(d, W / 2, 1225, msg, fd, 1000, 0, align="center")
+    return img
+
+
+SLIDES = {"story": slide_story, "cover": slide_cover, "talk": slide_talk, "point": slide_point, "check": slide_check, "cta": slide_cta, "es": slide_es,
+          "v2cover": slide_v2cover, "v2point": slide_v2point, "v2list": slide_v2list,
+          "v2compare": slide_v2compare, "v2cta": slide_v2cta}
 
 
 def main():
@@ -376,6 +610,7 @@ def main():
             s["photo"] = args.photo
             s.setdefault("photo_zoom", 1.0)
             s.setdefault("photo_top", 0.0)
+        s = {**post.get("style", {}), **s}  # 投稿全体の色（theme）など
         img = SLIDES[s["type"]](s, seed=i)
         p = out / f"{i:02d}.jpg"
         img.save(p, quality=92)
