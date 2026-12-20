@@ -501,7 +501,7 @@ def slide_v2list(s, seed):
     fh = rich_size(s["footer"], ff, 960, 12)[1] + 70 if s.get("footer") else 0
     ct = max(70 + th + 40, 230)
     avail = H - 50 - ct - fh
-    for size in range(s.get("isize", 52), 30, -2):  # 入る中でいちばん大きい文字にする
+    for size in range(s.get("isize", 60), 30, -2):  # 入る中でいちばん大きい文字にする
         fi = font(size, "ExtraBold")
         ih = [rich_size(t, fi, 800, 8)[1] for t in items]
         gap = int(size * 0.75)
@@ -559,6 +559,30 @@ def slide_v2compare(s, seed):
     return img
 
 
+def slide_v2es(s, seed):
+    """実物の文章を見せるページ：色背景＋見出し＋白いカード（入る最大の文字サイズ）＋下にひと言"""
+    img = Image.new("RGB", (W, H), theme(s))
+    d = ImageDraw.Draw(img)
+    ft = fit_font(s["head"], 960, 66)
+    d.text((W / 2, 70 + ft.size / 2), s["head"].replace("*", ""), font=ft, fill=INK, anchor="mm")
+    ct = 70 + ft.size + 60
+    ff = font(48, "Black")
+    fh = rich_size(s["memo"], ff, 960, 12)[1] + 80 if s.get("memo") else 0
+    avail = H - 50 - ct - fh
+    for size in range(46, 22, -1):
+        fx = font(size, "Bold")
+        _, th = rich_size(s["text"], fx, 860, int(size * 0.55))
+        if th + 110 <= avail:
+            break
+    d.rounded_rectangle((50, ct, W - 50, ct + th + 110), radius=26, fill=WHITE, outline=tuple(max(c - 40, 0) for c in theme(s)), width=4)
+    if s.get("tag"):
+        pill(d, 80, ct - 30, s["tag"], font(36, "Black"), fill=INK)
+    draw_rich(d, 110, ct + 60, s["text"], fx, 860, int(fx.size * 0.55))
+    if s.get("memo"):
+        draw_rich(d, W / 2, ct + th + 110 + (H - ct - th - 110 - fh + 80) / 2 - 10, s["memo"], ff, 960, 12, align="center")
+    return img
+
+
 def slide_v2cta(s, seed):
     """最後の1枚：プロフィール風カード＋フォロー＆DM相談の呼びかけ"""
     img = Image.new("RGB", (W, H), (252, 246, 232))
@@ -595,7 +619,7 @@ def slide_v2cta(s, seed):
 
 SLIDES = {"story": slide_story, "cover": slide_cover, "talk": slide_talk, "point": slide_point, "check": slide_check, "cta": slide_cta, "es": slide_es,
           "v2cover": slide_v2cover, "v2point": slide_v2point, "v2list": slide_v2list,
-          "v2compare": slide_v2compare, "v2cta": slide_v2cta}
+          "v2compare": slide_v2compare, "v2es": slide_v2es, "v2cta": slide_v2cta}
 
 
 def main():
