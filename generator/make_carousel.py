@@ -617,7 +617,53 @@ def slide_v2cta(s, seed):
     return img
 
 
-SLIDES = {"story": slide_story, "cover": slide_cover, "talk": slide_talk, "point": slide_point, "check": slide_check, "cta": slide_cta, "es": slide_es,
+def slide_v2company(s, seed):
+    """企業カード：上にタブ（01〜05）、白いノートに会社カード3枚、下にキャラのひと言"""
+    bg = theme(s)
+    dark = tuple(max(c - 90, 0) for c in bg)
+    img = Image.new("RGB", (W, H), bg)
+    d = ImageDraw.Draw(img)
+    tabs, cur = s.get("tabs", 5), s.get("tab", 1)
+    tw = 150
+    x0 = (W - tabs * (tw + 8)) / 2
+    for i in range(tabs):
+        on = (i + 1 == cur)
+        d.rounded_rectangle((x0 + i * (tw + 8), 40 if on else 52, x0 + i * (tw + 8) + tw, 110), radius=12,
+                            fill=POINT_BG if on else tuple(max(c - 40, 0) for c in bg))
+        d.text((x0 + i * (tw + 8) + tw / 2, 80), f"{i + 1:02d}", font=font(40, "Black"),
+               fill=INK if on else WHITE, anchor="mm")
+    d.rounded_rectangle((30, 100, W - 30, 1110), radius=24, fill=POINT_BG)
+    for yy in range(150, 1080, 62):  # ノートのリング
+        d.rounded_rectangle((18, yy, 62, yy + 22), radius=11, fill=dark)
+    y = 140
+    for c in s["companies"]:
+        ch = 290
+        d.rounded_rectangle((90, y, W - 70, y + ch), radius=18, fill=WHITE, outline=dark, width=4)
+        d.rounded_rectangle((90, y, W - 70, y + 86), radius=18, fill=dark)
+        d.rectangle((90, y + 60, W - 70, y + 86), fill=dark)
+        pw = pill(d, 112, y + 14, c["tag"], font(30, "Black"), fill=WHITE, col=dark)
+        d.text((112 + pw + 20, y + 43), c["name"], font=fit_font(c["name"], W - 70 - 112 - pw - 40, 52), fill=WHITE, anchor="lm")
+        fl, fv, fu = font(30, "Black"), font(66, "Black"), font(30, "ExtraBold")
+        row = y + 115
+        for k, (lab, val, unit) in enumerate(c["stats"][:2]):
+            x = 112 + k * 440
+            d.rounded_rectangle((x, row, x + 170, row + 52), radius=10, fill=SOFT_RED)
+            d.text((x + 85, row + 26), lab, font=fl, fill=RED, anchor="mm")
+            d.text((x + 190, row + 30), val, font=fv, fill=INK, anchor="lm")
+            d.text((x + 194 + fv.getlength(val), row + 40), unit, font=fu, fill=INK, anchor="lm")
+        row += 95
+        d.rounded_rectangle((112, row, 282, row + 52), radius=10, fill=MARKER)
+        d.text((197, row + 26), "ポイント", font=fl, fill=INK, anchor="mm")
+        d.text((300, row + 26), c["point"], font=fit_font(c["point"], W - 70 - 320, 38, "ExtraBold", 26), fill=INK, anchor="lm")
+        y += ch + 25
+    if s.get("src"):
+        d.text((W - 60, 1085), s["src"], font=font(24, "ExtraBold"), fill=(150, 150, 150), anchor="rm")
+    paste_art(img, art_path(s.get("art", "girl_happy")), W - 140, 1235, 220, 210)
+    draw_rich(d, 60, 1150, s.get("say", ""), font(40, "Black"), 800, 10)
+    return img
+
+
+SLIDES = {"v2company": slide_v2company, "story": slide_story, "cover": slide_cover, "talk": slide_talk, "point": slide_point, "check": slide_check, "cta": slide_cta, "es": slide_es,
           "v2cover": slide_v2cover, "v2point": slide_v2point, "v2list": slide_v2list,
           "v2compare": slide_v2compare, "v2es": slide_v2es, "v2cta": slide_v2cta}
 
