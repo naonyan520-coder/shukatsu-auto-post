@@ -331,7 +331,34 @@ def slide_story(s, seed):
     return img
 
 
-SLIDES = {"story": slide_story, "cover": slide_cover, "talk": slide_talk, "point": slide_point, "check": slide_check, "cta": slide_cta}
+def slide_es(s, seed):
+    """実物のES・回答例のページ：見出し → 紙のような枠の中に文章 → 下に一言メモ（任意）"""
+    img = Image.new("RGB", (W, H), WHITE)
+    d = ImageDraw.Draw(img)
+    y = 110
+    if s.get("head"):
+        draw_rich(d, 90, y, s["head"], font(56, "ExtraBold"), 900, 14, base=BLUE)
+        y += rich_size(s["head"], font(56, "ExtraBold"), 900, 14)[1] + 50
+    fs = font(s.get("size", 36), "Bold")
+    _, th = rich_size(s["text"], fs, 820, 16)
+    top = y + 30
+    d.rounded_rectangle((70, top, W - 70, top + th + 110), radius=28, fill=(250, 250, 247), outline=(200, 200, 200), width=4)
+    if s.get("tag"):
+        ft = font(34, "ExtraBold")
+        tw = ft.getlength(s["tag"])
+        d.rounded_rectangle((110, top - 30, 110 + tw + 50, top + 30), radius=30, fill=INK)
+        d.text((135, top), s["tag"], font=ft, fill=WHITE, anchor="lm")
+    draw_rich(d, 110, top + 60, s["text"], fs, 820, 16)
+    y = top + th + 110 + 50
+    if s.get("memo"):
+        fm = font(44)
+        _, mh = rich_size(s["memo"], fm, 900, 16)
+        d.rectangle((0, y - 25, W, y + mh + 25), fill=CREAM)
+        draw_rich(d, 90, y, s["memo"], fm, 900, 16)
+    return img
+
+
+SLIDES = {"story": slide_story, "cover": slide_cover, "talk": slide_talk, "point": slide_point, "check": slide_check, "cta": slide_cta, "es": slide_es}
 
 
 def main():
