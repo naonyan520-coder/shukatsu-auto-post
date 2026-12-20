@@ -532,12 +532,15 @@ def slide_v2compare(s, seed):
     y += draw_rich(d, W / 2, y, s["heading"], font(s.get("hsize", 68), "Black"), 960, 14, align="center") + 36
     notch_line(d, y)
     y += 40
-    fx = font(s.get("size", 48), "ExtraBold")
-    fw = font(42, "ExtraBold")
-    _, nh = rich_size(s["ng"], fx, 860, 16)
-    _, oh = rich_size(s["ok"], fx, 860, 16)
-    wh = rich_size(s["why"], fw, 900, 14)[1] + 120 if s.get("why") else 0
-    block = (nh + 100) + 110 + (oh + 100) + (60 + wh if wh else 0)
+    for size in range(s.get("size", 48), 30, -2):  # はみ出すなら文字を小さくする
+        fx = font(size, "ExtraBold")
+        fw = font(min(42, size - 4), "ExtraBold")
+        _, nh = rich_size(s["ng"], fx, 860, 16)
+        _, oh = rich_size(s["ok"], fx, 860, 16)
+        wh = rich_size(s["why"], fw, 900, 14)[1] + 120 if s.get("why") else 0
+        block = (nh + 100) + 110 + (oh + 100) + (60 + wh if wh else 0)
+        if y + 30 + block <= H - 40:
+            break
     y += max((H - 50 - y - block) / 2, 30)
     d.rounded_rectangle((50, y, W - 50, y + nh + 100), radius=24, fill=(238, 238, 238))
     pill(d, 70, y - 28, "NG", font(40, "Black"), fill=(120, 120, 120))
