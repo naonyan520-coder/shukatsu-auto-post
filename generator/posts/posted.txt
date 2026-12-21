@@ -5,3 +5,4 @@ generator/posts/queue/004_mensetsu-ochiru.json
 generator/posts/queue/005_kuraberu.json
 generator/posts/queue/005_y1_december-border.json
 generator/posts/queue/005_y2_mensetsu-shitsumon.json
+generator/posts/queue/005_y3_es-ng.json
