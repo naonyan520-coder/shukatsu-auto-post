@@ -18,8 +18,8 @@ from make_carousel import INK, WHITE, font  # noqa: E402
 
 W, H = 1080, 1920
 ASSETS = Path(__file__).parent / "assets"
-FIRST, EACH = 1.0, 2.5  # 1枚目はすぐ切り替え、2枚目以降も短め
-# 最初の3秒でスワイプされないように、1枚目は「問いかけ」を大きく出す
+FIRST, EACH, END = 1.0, 3.0, 2.5  # 1枚目はすぐ切り替え、中身は読める長さに
+SHOW = 3  # リールに入れる中身の枚数。長いと最後まで見られないので、続きは投稿へ
 
 
 def frame(slide, top_text):
@@ -34,6 +34,18 @@ def frame(slide, top_text):
     return img
 
 
+def end_card(rest, bg):
+    """最後の1枚：続きは投稿で、保存してね"""
+    from make_carousel import RED, paste_art, draw_rich
+    img = Image.new("RGB", (W, H), bg)
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((60, 380, W - 60, 1300), radius=50, fill=WHITE)
+    draw_rich(d, W / 2, 470, f"続きの*{rest}枚*は\nプロフィールの\n*投稿*で見てね", font(92), 900, 30, align="center")
+    draw_rich(d, W / 2, 960, "*保存*しておくと\nあとで見返せるよ", font(70), 900, 24, align="center")
+    paste_art(img, "generator/assets/girl_happy.png", W / 2, 1560, 420, 400)
+    return img
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("slides", help="カルーセル画像（01.jpg〜）のフォルダ")
@@ -45,6 +57,8 @@ def main():
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     lst = []
+    rest = max(len(files) - 1 - SHOW, 0)
+    files_all, files = files, files[:1 + SHOW]
     for i, f in enumerate(files):
         text = "28卒・27卒 就活生へ" if i == 0 else "保存してあとで見返してね"
         sl = Image.open(f).convert("RGB")
@@ -55,6 +69,11 @@ def main():
             im.save(out / "cover.jpg", quality=92)
         lst.append(f"file '{p.name}'\nduration {FIRST if i == 0 else EACH}")
     total = FIRST + EACH * (len(files) - 1)
+    if rest:
+        p = out / "f99.jpg"
+        end_card(rest, Image.open(files_all[0]).convert("RGB").getpixel((8, 8))).save(p, quality=92)
+        lst.append(f"file '{p.name}'\nduration {END}")
+        total += END
     lst.append(f"file '{p.name}'")
     (out / "frames.txt").write_text("\n".join(lst) + "\n")
     subprocess.run([
