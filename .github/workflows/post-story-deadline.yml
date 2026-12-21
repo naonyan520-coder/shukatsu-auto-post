@@ -3,8 +3,7 @@ name: post-story-deadline
 # 毎日 12:43（日本時間）：「今日が締切の会社」をストーリーに1枚投稿する。
 # 締切データは generator/deadlines/28sotsu.json。その日に締切がなければ何もしない。
 on:
-  schedule:
-    - cron: "43 3 * * *"  # UTC 3:43 = 日本時間 12:43
+  # 自動は停止中（2026-12-21、ブロック対策で1日の投稿数を減らした）。手動実行はできる
   workflow_dispatch:
     inputs:
       date:
