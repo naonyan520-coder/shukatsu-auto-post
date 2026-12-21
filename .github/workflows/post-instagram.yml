@@ -24,6 +24,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 concurrency: post-instagram
 
@@ -125,8 +126,35 @@ jobs:
           git commit -m "Posted $NAME"
           git pull --rebase -q && git push
 
+      # 夜20:23の1本は、本人がアプリで流行りの曲を付けて投稿する（APIでは曲を付けられないため）
+      - name: Ask to post the reel with music (Issue)
+        if: env.MODE == 'publish' && github.event.schedule == '23 11 * * *' && hashFiles(format('posts/{0}/reel/reel.mp4', env.NAME)) != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/posts/$NAME/reel"
+          {
+            echo "@${{ github.repository_owner }} 今日のリール動画ができました🎵"
+            echo
+            echo "## 投稿のしかた（2〜3分）"
+            echo "1. 下の動画リンクを開いて、共有ボタン →「ビデオを保存」で写真アプリに保存"
+            echo "2. インスタアプリの「＋」→ リール → 保存した動画を選ぶ"
+            echo "3. 音楽マークから流行りの曲を選ぶ（音量は小さめでOK）"
+            echo "4. 下のキャプションをコピーして貼り付けて投稿"
+            echo "5. 投稿したら、このお知らせを「Close」して完了"
+            echo
+            echo "## 動画"
+            echo "$base/reel.mp4"
+            echo
+            echo "## キャプション"
+            echo '```'
+            python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['caption'])" "$POST"
+            echo '```'
+          } > body.md
+          gh issue create --title "【投稿してね】今日のリール $NAME" --body-file body.md
+
       - name: Post the same content as a reel
-        if: env.MODE == 'publish' && hashFiles(format('posts/{0}/reel/reel.mp4', env.NAME)) != ''
+        if: env.MODE == 'publish' && github.event.schedule != '23 11 * * *' && hashFiles(format('posts/{0}/reel/reel.mp4', env.NAME)) != ''
         continue-on-error: true
         run: |
           base="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/posts/$NAME/reel"
