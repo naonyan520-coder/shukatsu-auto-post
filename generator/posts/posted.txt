@@ -9,3 +9,4 @@ generator/posts/queue/005_y3_es-ng.json
 generator/posts/queue/005_y4_mensetsu-toritai.json
 generator/posts/queue/006_01_shiboudouki.json
 generator/posts/queue/006_02_gakuchika-asshuku.json
+generator/posts/queue/006_02z_co1_kinyu-it-white.json
