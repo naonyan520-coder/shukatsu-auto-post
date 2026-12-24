@@ -165,7 +165,7 @@ def blocks_for(s, caption_hook):
         B.append(('strip', plain(s.get('head', '')) + (f"（{s['label']}）" if s.get('label') else ''), 42)); B.append(('gap', 20))
         for c in s['companies']: B.append(('company', c)); B.append(('gap', 14))
         if s.get('say'): B.append(('cap', s['say'], 30))
-        if s.get('src'): B.append(('cap', s['src'], 20))
+        if s.get('src'): B.append(('gap', 34)); B.append(('src', s['src'], 20))
     elif t in ('v2cta', 'cta'):
         B.append(('strip', '迷ったらDMで「相談」って送ってね🤍', 42)); B.append(('gap', 30))
         B.append(('text', 'ES・面接・自己分析、なんでもOK\n無料で、オンライン（Googleミート）で\n一緒に考えるよ', 36))
@@ -187,7 +187,10 @@ def layout(img, B, y, scale):
         if k == 'strip': y = b_strip(img, d, b[1], y, min(sz, b[2])) + 14
         elif k == 'cap': y = b_lines(img, d, b[1], F(sz), y) + 10
         elif k == 'text': y = b_lines(img, d, b[1], F(sz), y, lh=1.4) + 10
-        elif k == 'list': y = b_lines(img, d, b[1], F(sz), y, lh=1.45, align='b', maxw=940) + 10
+        elif k == 'src': y = b_lines(img, d, b[1], F(sz), y) + 6
+        elif k == 'list':   # 1項目が折り返さない大きさまで小さくする
+            while sz > 26 and any(len(wrap(d, plain(t), F(sz), 940)) > 1 for t in b[1].split('\n')): sz -= 1
+            y = b_lines(img, d, b[1], F(sz), y, lh=1.45, align='b', maxw=940) + 10
         elif k == 'card': y = b_card(img, d, b[1], y, sz, b[3]) + 10
         elif k == 'company': y = b_company(img, d, b[1], y)
     return y
