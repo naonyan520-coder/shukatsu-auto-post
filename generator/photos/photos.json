@@ -1,0 +1,30 @@
+{
+  "_説明": "写真背景の投稿で使う写真。cover_top は表紙の黒い帯を置く高さ（1080x1350に切り抜いたとき）。顔や頭に文字がかからない場所を選ぶ。cover:false の写真は中のページ（ぼかし背景）だけに使う。",
+  "photos": [
+    {
+      "file": "mirror.jpg",
+      "cover": true,
+      "cover_top": 110
+    },
+    {
+      "file": "harbor.jpg",
+      "cover": true,
+      "cover_top": 150
+    },
+    {
+      "file": "mountain.jpg",
+      "cover": true,
+      "cover_top": 130
+    },
+    {
+      "file": "sunset.jpg",
+      "cover": true,
+      "cover_top": 150
+    },
+    {
+      "file": "cliff.jpg",
+      "cover": false,
+      "cover_top": 0
+    }
+  ]
+}

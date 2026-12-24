@@ -75,15 +75,17 @@ jobs:
       - name: Make images
         if: env.MODE == 'publish'
         run: |
-          pip install -q pillow
-          sudo apt-get install -y -qq ffmpeg >/dev/null
+          pip install -q pillow fonttools
+          sudo apt-get install -y -qq ffmpeg fonts-noto-color-emoji >/dev/null
           mkdir -p generator/fonts
           for w in Bold ExtraBold Black; do
             curl -sfL -o generator/fonts/MPLUSRounded1c-$w.ttf \
               "https://raw.githubusercontent.com/google/fonts/main/ofl/mplusrounded1c/MPLUSRounded1c-$w.ttf"
           done
-          python generator/make_carousel.py "$POST" -o "posts/$NAME"
-          rm "posts/$NAME/overview.jpg"
+          curl -sfL -o generator/fonts/NotoSansJP-VF.ttf \
+            "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansjp/NotoSansJP%5Bwght%5D.ttf"
+          # 写真背景のデザイン（インスタ・TikTok共通）。顔に文字をかけない位置は generator/photos/photos.json
+          python generator/make_photo_post.py "$POST" -o "posts/$NAME"
           # 同じ内容のリール（フォローしていない人にも届きやすい）
           python generator/make_slide_reel.py "posts/$NAME" -o "posts/$NAME/reel" || echo "リールは作れませんでした"
 
@@ -118,7 +120,7 @@ jobs:
           git commit -m "Posted $NAME"
           git pull --rebase -q && git push
 
-      # 夜20:23の1本は、本人がアプリで流行りの曲を付けて投稿する（APIでは曲を付けられないため）
+      # 夜20:23の1本は、TikTok（写真モード）とリールを本人がアプリで流行りの曲を付けて投稿する（APIでは曲を付けられないため）
       - name: Ask to post the reel with music (Issue)
         if: env.MODE == 'publish' && github.event.schedule == '23 11 * * *' && hashFiles(format('posts/{0}/reel/reel.mp4', env.NAME)) != ''
         env:
@@ -126,14 +128,23 @@ jobs:
         run: |
           base="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/posts/$NAME/reel"
           {
-            echo "@${{ github.repository_owner }} 今日のリール動画ができました🎵"
+            echo "@${{ github.repository_owner }} 今日のTikTokとリールができました🎵"
             echo
-            echo "## 投稿のしかた（2〜3分）"
+            echo "## TikTokの投稿のしかた（写真モード）"
+            echo "1. 下の画像を1枚目から順番に開いて、長押し →「写真に保存」"
+            echo "2. TikTokアプリの「＋」→ 写真 → 保存した画像を1枚目から順番に選ぶ"
+            echo "3. 流行りの曲を付ける"
+            echo "4. 下のキャプションをコピーして貼り付けて投稿"
+            echo
+            echo "## TikTokの画像（この順番で）"
+            for f in posts/$NAME/[0-9][0-9].jpg; do echo "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/$f"; done
+            echo
+            echo "## インスタのリールの投稿のしかた（2〜3分）"
             echo "1. 下の動画リンクを開いて、共有ボタン →「ビデオを保存」で写真アプリに保存"
             echo "2. インスタアプリの「＋」→ リール → 保存した動画を選ぶ"
             echo "3. 音楽マークから流行りの曲を選ぶ（音量は小さめでOK）"
             echo "4. 下のキャプションをコピーして貼り付けて投稿"
-            echo "5. 投稿したら、このお知らせを「Close」して完了"
+            echo "5. TikTokもリールも投稿したら、このお知らせを「Close」して完了"
             echo
             echo "## 動画"
             echo "$base/reel.mp4"
@@ -143,7 +154,7 @@ jobs:
             python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['caption'])" "$POST"
             echo '```'
           } > body.md
-          gh issue create --title "【投稿してね】今日のリール $NAME" --body-file body.md
+          gh issue create --title "【投稿してね】今日のTikTok・リール $NAME" --body-file body.md
 
       - name: Post the same content as a reel
         if: env.MODE == 'publish' && github.event.schedule != '23 11 * * *' && hashFiles(format('posts/{0}/reel/reel.mp4', env.NAME)) != ''
