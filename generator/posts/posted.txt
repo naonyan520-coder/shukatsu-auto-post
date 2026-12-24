@@ -11,3 +11,4 @@ generator/posts/queue/006_01_shiboudouki.json
 generator/posts/queue/006_02_gakuchika-asshuku.json
 generator/posts/queue/006_02z_co1_kinyu-it-white.json
 generator/posts/queue/006_03_gyakushitsumon.json
+generator/posts/queue/006_04_aruaru-mensetsu.json
