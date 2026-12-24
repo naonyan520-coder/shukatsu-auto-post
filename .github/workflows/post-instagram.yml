@@ -84,8 +84,11 @@ jobs:
           done
           curl -sfL -o generator/fonts/NotoSansJP-VF.ttf \
             "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansjp/NotoSansJP%5Bwght%5D.ttf"
-          # 写真背景のデザイン（インスタ・TikTok共通）。顔に文字をかけない位置は generator/photos/photos.json
-          python generator/make_photo_post.py "$POST" -o "posts/$NAME"
+          # インスタ：イラストのデザイン
+          python generator/make_carousel.py "$POST" -o "posts/$NAME"
+          rm "posts/$NAME/overview.jpg"
+          # TikTok：写真背景のデザイン（顔に文字をかけない位置は generator/photos/photos.json）
+          python generator/make_photo_post.py "$POST" -o "posts/$NAME/tiktok"
           # 同じ内容のリール（フォローしていない人にも届きやすい）
           python generator/make_slide_reel.py "posts/$NAME" -o "posts/$NAME/reel" || echo "リールは作れませんでした"
 
@@ -120,7 +123,7 @@ jobs:
           git commit -m "Posted $NAME"
           git pull --rebase -q && git push
 
-      # 夜20:23の1本は、TikTok（写真モード）とリールを本人がアプリで流行りの曲を付けて投稿する（APIでは曲を付けられないため）
+      # 夜20:23の1本は、TikTok（写真モード・写真背景のデザイン）とリールを本人がアプリで流行りの曲を付けて投稿する（APIでは曲を付けられないため）
       - name: Ask to post the reel with music (Issue)
         if: env.MODE == 'publish' && github.event.schedule == '23 11 * * *' && hashFiles(format('posts/{0}/reel/reel.mp4', env.NAME)) != ''
         env:
@@ -137,7 +140,7 @@ jobs:
             echo "4. 下のキャプションをコピーして貼り付けて投稿"
             echo
             echo "## TikTokの画像（この順番で）"
-            for f in posts/$NAME/[0-9][0-9].jpg; do echo "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/$f"; done
+            for f in posts/$NAME/tiktok/[0-9][0-9].jpg; do echo "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/$f"; done
             echo
             echo "## インスタのリールの投稿のしかた（2〜3分）"
             echo "1. 下の動画リンクを開いて、共有ボタン →「ビデオを保存」で写真アプリに保存"
