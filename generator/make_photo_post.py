@@ -25,6 +25,7 @@ def F(size, w='Regular'):
 CMAP = TTFont(str(FONT)).getBestCmap()
 EMO = ImageFont.truetype('/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf', 109) if Path('/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf').exists() else None
 _ec = {}
+REC = []   # 飾りを付けるため、置いた見出し・一言の場所を記録する
 
 def plain(s): return s.replace('*', '')
 
@@ -78,6 +79,7 @@ def b_lines(img, d, text, f, y, fill='white', lh=1.32, maxw=960, align='c'):
     ls = wrap(d, plain(text), f, maxw); step = int(f.size*lh)
     bw = max([tlen(d, l, f) for l in ls] + [1])
     if img is not None:
+        REC.append(('lines', ((W-bw)/2, y, (W+bw)/2, y+step*len(ls))))
         for l in ls:
             w = tlen(d, l, f); x = (W-w)/2 if align == 'c' else (W-bw)/2
             draw_line(img, l, f, x, y, fill, True); y += step
@@ -99,6 +101,7 @@ def b_strip(img, d, text, y, size):
     bw = max(tlen(d, l, f) for l in ls) + 44; h = step*len(ls) + 18
     if img is not None:
         x0 = (W-bw)/2; ImageDraw.Draw(img).rectangle((x0, y, x0+bw, y+h), fill=(10, 10, 10))
+        REC.append(('strip', (x0, y, x0+bw, y+h)))
         ty = y+10
         for l in ls: draw_line(img, l, f, (W-tlen(d, l, f))/2, ty, 'white'); ty += step
     return y+h
@@ -180,6 +183,7 @@ def layout(img, B, y, scale):
         k = b[0]
         if k == 'gap': y += int(b[1]*scale); continue
         sz = max(18, int(b[2]*scale)) if len(b) > 2 and isinstance(b[2], int) else None
+        if img is not None and k in ('cap', 'text', 'list'): REC.append(('kind', k))
         if k == 'strip': y = b_strip(img, d, b[1], y, min(sz, b[2])) + 14
         elif k == 'cap': y = b_lines(img, d, b[1], F(sz), y) + 10
         elif k == 'text': y = b_lines(img, d, b[1], F(sz), y, lh=1.4) + 10
@@ -187,6 +191,74 @@ def layout(img, B, y, scale):
         elif k == 'card': y = b_card(img, d, b[1], y, sz, b[3]) + 10
         elif k == 'company': y = b_company(img, d, b[1], y)
     return y
+
+
+# ---------- ペン書き風のピンクの飾り ----------
+import math, random
+PINK = (255, 128, 170, 235)
+def _pen(dr, pts, w):
+    dr.line([(x*2, y*2) for x, y in pts], fill=PINK, width=w*2, joint='curve')
+    for x, y in (pts[0], pts[-1]): dr.ellipse((x*2-w, y*2-w, x*2+w, y*2+w), fill=PINK)
+
+def pen_oval(dr, box, rnd, pad=26):
+    x0, y0, x1, y1 = box; cx, cy = (x0+x1)/2, (y0+y1)/2; rx, ry = (x1-x0)/2+pad, (y1-y0)/2+pad*0.8
+    a0 = rnd.uniform(0, 1); pts = []
+    for i in range(70):   # 1周と少し、少しずつずれる手書きの丸
+        t = a0 + i/60*2*math.pi; k = 1 + 0.035*math.sin(3*t+a0) + i*0.0012
+        pts.append((cx + rx*k*math.cos(t), cy + ry*k*math.sin(t)))
+    _pen(dr, pts, 5)
+
+def pen_under(dr, box, rnd):
+    x0, y0, x1, y1 = box; y = y1+12; pts = []
+    for i in range(41):
+        x = x0-10 + (x1-x0+20)*i/40; pts.append((x, y + 4*math.sin(i/3.5) + i*0.12))
+    _pen(dr, pts, 4)
+
+def pen_heart(dr, cx, cy, r):
+    pts = []
+    for i in range(61):
+        t = i/60*2*math.pi
+        pts.append((cx + r*math.sin(t)**3, cy - r*(13*math.cos(t)-5*math.cos(2*t)-2*math.cos(3*t)-math.cos(4*t))/16))
+    _pen(dr, pts, 4)
+
+def pen_spark(dr, cx, cy, r):
+    for a in (0, math.pi/2):
+        _pen(dr, [(cx - r*math.cos(a), cy - r*math.sin(a)), (cx + r*math.cos(a), cy + r*math.sin(a))], 3)
+    _pen(dr, [(cx-r*0.45, cy-r*0.45), (cx+r*0.45, cy+r*0.45)], 2); _pen(dr, [(cx-r*0.45, cy+r*0.45), (cx+r*0.45, cy-r*0.45)], 2)
+
+def pen_arrow(dr, x, y0, y1):
+    pts = [(x + 8*math.sin(i/4), y0 + (y1-y0)*i/20) for i in range(21)]
+    _pen(dr, pts, 4); _pen(dr, [(x-16, y1-20), pts[-1], (x+16, y1-18)], 4)
+
+def decorate(img, rec, cover, seed):
+    rnd = random.Random(seed)
+    lay = Image.new('RGBA', (W*2, H*2), (0, 0, 0, 0)); dr = ImageDraw.Draw(lay)
+    boxes = []; kind = None
+    for r in rec:
+        if r[0] == 'kind': kind = r[1]; continue
+        boxes.append((r[0], kind, r[1])); kind = None
+    strips = [b for t, k, b in boxes if t == 'strip']
+    caps = [b for t, k, b in boxes if t == 'lines' and k == 'cap']
+    if strips:
+        x0, y0, x1, y1 = strips[0]
+        pen_spark(dr, x1+34, y0+6, 20); pen_spark(dr, x1+64, y0+40, 11)   # 見出しのはしにキラキラ
+        if not cover: pen_heart(dr, x0-46, y0+(y1-y0)/2, 26)
+    if cover:
+        if caps: pen_oval(dr, caps[0], rnd, pad=22)                     # 「28卒必見！」を丸で囲む
+    else:
+        if strips: pen_under(dr, strips[0], rnd)                         # 見出しの下に手書きの線
+        caps = [c for c in caps if c[3]-c[1] > 30 and (c not in caps[-1:] or len(caps) == 1 or c[3]-c[1] > 40)]
+        if caps:
+            last = max(caps, key=lambda c: (c[3]-c[1], c[1]))
+            pen_oval(dr, last, rnd)                                      # いちばん大事な一言を丸で囲む
+            others = [b for t, k, b in boxes if b[3] <= last[1]]
+            if False: pen_arrow(dr, last[2]+40, others[-1][3]+8, last[1]-14)
+        bottom = max(b[3] for t, k, b in boxes) if boxes else 0
+        if bottom < H-190: pen_heart(dr, W-150, H-130, 34); pen_spark(dr, W-215, H-185, 15)
+        top = min(b[1] for t, k, b in boxes) if boxes else H
+        if top > 230: pen_heart(dr, 130, 150, 24); pen_spark(dr, 190, 105, 12)
+    lay = lay.resize((W, H), Image.LANCZOS)
+    out = img.convert('RGBA'); out.alpha_composite(lay); return out.convert('RGB')
 
 def load_photo(path, blur=0, dark=1.0):
     im = ImageOps.exif_transpose(Image.open(path)).convert('RGB')
@@ -211,13 +283,16 @@ def render(post_path, out):
     files = []
     for i, s in enumerate(post['slides'][:10]):
         B = blocks_for(s, post.get('caption', ''))
+        REC.clear()
         if s.get('type') in ('v2cover', 'cover'):
             img = cover.copy(); layout(img, B, ph['cover_top'], 1.0)
+            img = decorate(img, REC, True, i)
         else:
             scale = 1.35
             while scale > 0.55 and layout(None, B, 0, scale) > H-120: scale -= 0.05
             hgt = layout(None, B, 0, scale)
             img = inner.copy(); layout(img, B, max(70, (H-hgt)//2), scale)
+            img = decorate(img, REC, False, i)
         p = out/f'{i+1:02d}.jpg'; img.save(p, quality=92); files.append(p)
     return files
 
