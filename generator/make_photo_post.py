@@ -195,10 +195,14 @@ def layout(img, B, y, scale):
 
 # ---------- ペン書き風のピンクの飾り ----------
 import math, random
-PINK = (255, 128, 170, 235)
+PENS = [(255, 128, 170, 235), (255, 214, 90, 235), (120, 200, 255, 235), (130, 225, 190, 235), (190, 160, 255, 235)]   # ピンク・黄色・水色・ミント・ラベンダー
+PEN = [PENS[0]]
 def _pen(dr, pts, w):
-    dr.line([(x*2, y*2) for x, y in pts], fill=PINK, width=w*2, joint='curve')
-    for x, y in (pts[0], pts[-1]): dr.ellipse((x*2-w, y*2-w, x*2+w, y*2+w), fill=PINK)
+    c = PEN[0]
+    dr.line([(x*2, y*2) for x, y in pts], fill=c, width=w*2, joint='curve')
+    for x, y in (pts[0], pts[-1]): dr.ellipse((x*2-w, y*2-w, x*2+w, y*2+w), fill=c)
+def ink(rnd, k):
+    PEN[0] = PENS[(k + rnd.randrange(len(PENS))) % len(PENS)] if k >= 0 else PENS[0]
 
 def pen_oval(dr, box, rnd, pad=26):
     x0, y0, x1, y1 = box; cx, cy = (x0+x1)/2, (y0+y1)/2; rx, ry = (x1-x0)/2+pad, (y1-y0)/2+pad*0.8
@@ -231,7 +235,7 @@ def pen_arrow(dr, x, y0, y1):
     _pen(dr, pts, 4); _pen(dr, [(x-16, y1-20), pts[-1], (x+16, y1-18)], 4)
 
 def decorate(img, rec, cover, seed):
-    rnd = random.Random(seed)
+    rnd = random.Random(seed); base = seed
     lay = Image.new('RGBA', (W*2, H*2), (0, 0, 0, 0)); dr = ImageDraw.Draw(lay)
     boxes = []; kind = None
     for r in rec:
@@ -241,22 +245,23 @@ def decorate(img, rec, cover, seed):
     caps = [b for t, k, b in boxes if t == 'lines' and k == 'cap']
     if strips:
         x0, y0, x1, y1 = strips[0]
-        pen_spark(dr, x1+34, y0+6, 20); pen_spark(dr, x1+64, y0+40, 11)   # 見出しのはしにキラキラ
+        ink(rnd, base+1); pen_spark(dr, x1+34, y0+6, 20); ink(rnd, base+2); pen_spark(dr, x1+64, y0+40, 11)   # 見出しのはしにキラキラ
+        ink(rnd, base+3)
         if not cover: pen_heart(dr, x0-46, y0+(y1-y0)/2, 26)
     if cover:
-        if caps: pen_oval(dr, caps[0], rnd, pad=22)                     # 「28卒必見！」を丸で囲む
+        if caps: ink(rnd, -1); pen_oval(dr, caps[0], rnd, pad=22)                     # 「28卒必見！」を丸で囲む
     else:
-        if strips: pen_under(dr, strips[0], rnd)                         # 見出しの下に手書きの線
+        if strips: ink(rnd, base+4); pen_under(dr, strips[0], rnd)                         # 見出しの下に手書きの線
         caps = [c for c in caps if c[3]-c[1] > 30 and (c not in caps[-1:] or len(caps) == 1 or c[3]-c[1] > 40)]
         if caps:
             last = max(caps, key=lambda c: (c[3]-c[1], c[1]))
-            pen_oval(dr, last, rnd)                                      # いちばん大事な一言を丸で囲む
+            ink(rnd, -1); pen_oval(dr, last, rnd)                                      # いちばん大事な一言を丸で囲む
             others = [b for t, k, b in boxes if b[3] <= last[1]]
             if False: pen_arrow(dr, last[2]+40, others[-1][3]+8, last[1]-14)
         bottom = max(b[3] for t, k, b in boxes) if boxes else 0
-        if bottom < H-190: pen_heart(dr, W-150, H-130, 34); pen_spark(dr, W-215, H-185, 15)
+        if bottom < H-190: ink(rnd, base+5); pen_heart(dr, W-150, H-130, 34); ink(rnd, base+6); pen_spark(dr, W-215, H-185, 15)
         top = min(b[1] for t, k, b in boxes) if boxes else H
-        if top > 230: pen_heart(dr, 130, 150, 24); pen_spark(dr, 190, 105, 12)
+        if top > 230: ink(rnd, base+7); pen_heart(dr, 130, 150, 24); ink(rnd, base+8); pen_spark(dr, 190, 105, 12)
     lay = lay.resize((W, H), Image.LANCZOS)
     out = img.convert('RGBA'); out.alpha_composite(lay); return out.convert('RGB')
 
