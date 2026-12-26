@@ -1,3 +1,4 @@
 generator/rankings/queue/010_kinyu.json
 generator/rankings/queue/020_it.json
 generator/rankings/queue/030_kao.json
+generator/rankings/queue/040_masukomi.json
