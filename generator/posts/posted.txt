@@ -14,3 +14,4 @@ generator/posts/queue/006_03_gyakushitsumon.json
 generator/posts/queue/006_04_aruaru-mensetsu.json
 generator/posts/queue/006_05_jikobunseki.json
 generator/posts/queue/006_06_fukabori.json
+generator/posts/queue/006_07_gd.json
