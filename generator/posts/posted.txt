@@ -16,3 +16,4 @@ generator/posts/queue/006_05_jikobunseki.json
 generator/posts/queue/006_06_fukabori.json
 generator/posts/queue/006_07_gd.json
 generator/posts/queue/006_08_jikoshoukai.json
+generator/posts/queue/006_09_ochita-hi.json
