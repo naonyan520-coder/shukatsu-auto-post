@@ -20,3 +20,4 @@ generator/posts/queue/006_09_ochita-hi.json
 generator/posts/queue/006_09z_co3_shousha.json
 generator/posts/queue/006_10_webtest.json
 generator/posts/queue/006_11_white.json
+generator/posts/queue/006_12_chousho-tansho.json
