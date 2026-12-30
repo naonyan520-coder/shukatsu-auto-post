@@ -22,3 +22,4 @@ generator/posts/queue/006_10_webtest.json
 generator/posts/queue/006_11_white.json
 generator/posts/queue/006_12_chousho-tansho.json
 generator/posts/queue/006_12z_co2_food-nichiyouhin.json
+generator/posts/queue/006_13_tasha-senkou.json
