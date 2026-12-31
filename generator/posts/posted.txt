@@ -24,3 +24,4 @@ generator/posts/queue/006_12_chousho-tansho.json
 generator/posts/queue/006_12z_co2_food-nichiyouhin.json
 generator/posts/queue/006_13_tasha-senkou.json
 generator/posts/queue/006_14_kigyou-rikai.json
+generator/posts/queue/006_15_intern.json
