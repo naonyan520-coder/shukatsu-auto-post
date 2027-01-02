@@ -3,3 +3,4 @@ generator/rankings/queue/020_it.json
 generator/rankings/queue/030_kao.json
 generator/rankings/queue/040_masukomi.json
 generator/rankings/queue/050_shokuhin.json
+generator/rankings/queue/060_shosha.json
