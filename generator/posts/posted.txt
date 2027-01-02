@@ -27,3 +27,4 @@ generator/posts/queue/006_14_kigyou-rikai.json
 generator/posts/queue/006_15_intern.json
 generator/posts/queue/006_16_aruaru-es.json
 generator/posts/queue/006_17_obhoumon.json
+generator/posts/queue/006_18_online.json
